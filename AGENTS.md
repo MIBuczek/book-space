@@ -1283,25 +1283,47 @@ infrastructure is `infra/bicep/` and the release is `.github/workflows/release.y
 - **The private topology is the point, not a hardening option.** The API and the database both
   have `publicNetworkAccess: Disabled` and are reached only through private endpoints; the UI is
   the only public surface and its nginx proxy is the only caller of the API. Three subnet types
-  are involved and Azure forbids sharing them: VNet integration, private endpoint, and — because
-  a slot is a separate app — one integration subnet **per slot** as well. `network.bicep` splits
-  them; a deployment that reuses a subnet is rejected at apply time, which is why the split is in
-  the module rather than left to the portal (research R4).
+  are involved and Azure forbids sharing them: VNet integration, private endpoint, and the two
+  `*-staging-integration` subnets, which are **reserved** — App Service allows two regional VNet
+  integrations per plan and the two apps consume them, so the staging slots share their parent's
+  subnet. `network.bicep` creates all six; `app-service.bicep` points both slot integrations at
+  the parent (a third subnet is rejected with a generic 500).
 - **A private backend cannot be smoke-tested directly.** The release's post-deploy check goes
   through the **frontend** (`GET <host>/api/buildings`), because a public `curl` to the API host
   name fails even on a healthy deploy (SC-005). If a smoke test is ever "fixed" to hit the API
   host name, it will fail forever.
-- **Slots require Standard or higher, and a slot needs its own outbound path.** The plan SKU is
+- **Slots require Standard or higher, and a slot needs an outbound path.** The plan SKU is
   a parameter (`appServicePlanSku`, `P0v3` in dev, `P1v3` in prod); a `B1` plan cannot have slots,
   so a dev deployment on `B1` would not exercise the release path. A slot starts its own
-  container and the API container connects to the private database on boot, so each slot has its
-  own VNet integration subnet and its own private endpoint if it needs one (research R7).
+  container and the API container connects to the private database on boot, so it needs the
+  outbound path — but it **shares its parent's integration subnet** (the two-regional-integration
+  limit). The API slot's own private endpoint is `provisionApiSlotEndpoint`, off by default
+  (research R7).
 - **GitHub → Azure is OIDC, and there is no Azure secret in the repository.** `release.yml` uses
   `azure/login` with `id-token: write` against the federated credential `identity.bicep` creates.
   The client/tenant/subscription ids are repository **variables**, not secrets — they identify the
   federated identity and the exchange is what proves the caller (research R5, FR-005). A stored
   client secret would not fail `tools/scan-bundle.js`, but it contradicts the posture the spec
   chose, so do not add one "for simplicity".
+- **`identity.bicep` creates two federated credentials.** The deploy job uses the `production`
+  environment (`github-<environment>`), while `build-and-push` has no `environment:` and presents
+  `ref:refs/heads/main` (`github-main`). The three Azure coordinates are repository-level
+  variables, so the build job can read them too.
+- **The CLI runbook is `infra/cli/deploy.sh`, and it is not the Bicep's equal on the ACR pull.**
+  It stands up the same topology idempotently, with the `serverVersion: 8.0`/`2026-06-01`/
+  `sharding` cluster, the parent-subnet slot integrations, the `WEBSITE_DNS_SERVER`/
+  `WEBSITE_VNET_ROUTE_ALL` settings and the Mongo **SRV** record. It defaults to
+  `ACR_AUTH=admin` because `az webapp create --acr-identity` has been observed not to persist
+  `acrUserManagedIdentityID` on an existing app; the Bicep sets it at create and is the
+  identity-only path. `ACR_AUTH=identity` is best-effort.
+- **`mongodb+srv://` needs the private DNS SRV record, not only the A record.** The private
+  endpoint's zone group creates the A; `main.bicep` (and the CLI script) adds
+  `_mongodb._tcp.<cluster>` with port 10260. Without it the driver cannot resolve the cluster and
+  the API hangs on the Mongo connection before it listens on 3000.
+- **The UI's nginx must proxy the API host, not the UI host.** `proxy_set_header Host $host`
+  forwards the browser's host (`app-...-ui...`), and the API's App Service answers 403 for a host
+  it does not own; the template uses `$proxy_host`. nginx resolves `API_UPSTREAM` at startup, so
+  the UI container also needs `WEBSITE_DNS_SERVER=168.63.129.16`/`WEBSITE_VNET_ROUTE_ALL=1`.
 - **`release.yml` is separate from `ci.yml`.** `ci.yml` is the merge gate and its single `CI`
   check is what branch protection requires (FR-013); deployment runs only on a `push` to `main`.
   Merging them would let a release path be skipped by a check that is not required, or make the

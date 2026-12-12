@@ -274,6 +274,49 @@ The topology is **private by default**:
 - **Region.** Poland Central is the default (`location` in `main.bicep`, FR-017); it is a
   parameter, so moving regions is a one-line edit in the parameter file, not a module change.
 
+The topology, left to right:
+
+```mermaid
+flowchart LR
+  user([User]) -->|HTTPS| ui["App Service UI<br/>public"]
+  ui -->|"/api → API_UPSTREAM<br/>VNet integration"| apiPe["Private endpoint<br/>snet-pe-backend"]
+  apiPe --> api["App Service API<br/>publicNetworkAccess: Disabled"]
+  api -->|"VNet integration"| dbPe["Private endpoint<br/>snet-pe-database"]
+  dbPe --> db[("Azure DocumentDB<br/>private")]
+
+  subgraph vnet["VNet 10.20.0.0/16"]
+    fe["snet-fe-integration"]
+    be["snet-be-integration"]
+    pe1["snet-pe-backend"]
+    pe2["snet-pe-database"]
+    fes["snet-fe-staging-integration<br/>(reserved)"]
+    bes["snet-be-staging-integration<br/>(reserved)"]
+  end
+
+  ui -.-> fe
+  api -.-> be
+  apiPe -.-> pe1
+  dbPe -.-> pe2
+
+  dns["Private DNS zones<br/>privatelink.azurewebsites.net<br/>privatelink.mongocluster.cosmos.azure.com"] -.-> apiPe
+  dns -.-> dbPe
+
+  acr[("Azure Container Registry")] -.->|"image pull<br/>managed identity"| ui
+  acr -.->|"image pull<br/>managed identity"| api
+
+  gh["GitHub Actions<br/>OIDC, no client secret"] -->|"build & push"| acr
+  gh -->|"deploy to slot, warm, swap"| ui
+  gh -->|"deploy to slot, warm, swap"| api
+```
+
+The UI is the only public surface. Its nginx proxy calls the API's private endpoint over the
+`fe` integration subnet; the API calls the database's private endpoint over the `be` subnet.
+Both private host names resolve through the VNet-linked private DNS zones, and both containers
+carry `WEBSITE_DNS_SERVER=168.63.129.16` and `WEBSITE_VNET_ROUTE_ALL=1` so that resolution works.
+The two `*-staging-integration` subnets are **reserved**: App Service allows two regional VNet
+integrations per plan, and the two apps already use them, so the staging slots share their
+parent's subnet.
+
 Apply the infrastructure with the Bicep CLI or `az`:
 
 ```bash
@@ -292,6 +335,42 @@ single-node database on the smallest tier, no custom domain). Both parameter fil
 database password and the GitHub coordinates from the environment, because a committed
 password is the leak the whole private topology exists to avoid.
 
+#### CLI equivalent
+
+`infra/cli/deploy.sh` stands up the same topology from the Azure CLI, for an operator who cannot
+run a deployment (or wants each step visible). It is idempotent: every resource is created only
+when absent, and a re-run reconciles the settings.
+
+```bash
+export RG=rg-bookspace-dev
+export GITHUB_OWNER=<owner> GITHUB_REPO=<repo>
+export DOCUMENTDB_ADMIN_LOGIN=bookspaceadmin
+export DOCUMENTDB_ADMIN_PASSWORD='…'
+
+bash infra/cli/deploy.sh
+```
+
+Optional environment variables: `LOCATION`, `NAME_PREFIX`, `ENV_NAME`, `GITHUB_ENV`, `IMAGE_TAG`,
+`CUSTOM_DOMAIN`, `PLAN_SKU`, `DB_TIER`, `DB_HA`, `ACR_AUTH`, `SEED_REFERENCE_DATA`, `JWT_SECRET`,
+`PROVISION_API_SLOT_ENDPOINT`.
+
+Three things the CLI has to do explicitly that the Bicep expresses in the resource model:
+
+- **The database is `serverVersion: 8.0` on the `2026-06-01` API**, with `sharding.shardCount: 1`;
+  the tier is overridable (`DB_TIER`, default `M10`). An older API version, or a 7.0 cluster, is
+  not offered in Poland Central.
+- **The staging slots share their parent's VNet integration subnet.** App Service allows two
+  regional integrations per plan, and the two apps consume them; a third subnet is rejected. The
+  two `*-staging-integration` subnets are reserved.
+- **The private DNS zone needs the SRV record** for `mongodb+srv://`, not only the A record the
+  private endpoint's zone group creates. The script adds both, plus `WEBSITE_DNS_SERVER` and
+  `WEBSITE_VNET_ROUTE_ALL` so the containers resolve the private names.
+
+The Bicep is the source of truth and pulls images with the managed identity. The CLI defaults to
+`ACR_AUTH=admin` because `az webapp create` has been observed not to persist
+`acrUserManagedIdentityID`; `ACR_AUTH=identity` tries the same path from the CLI. Use the Bicep
+for the identity-only posture.
+
 ### Releases
 
 `.github/workflows/release.yml` deploys on a merge to `main`. It is **separate** from
@@ -306,6 +385,12 @@ Authentication is **OIDC**: `azure/login` exchanges the workflow's GitHub OIDC t
 short-lived Azure token against a federated credential (`infra/bicep/modules/identity.bicep`).
 There is no Azure client secret in the repository — the workflow needs `id-token: write` and
 nothing else.
+
+`build-and-push` has no `environment:`, so its OIDC subject is `ref:refs/heads/main`; `deploy`
+runs in the `production` environment. `identity.bicep` therefore creates **two** federated
+credentials, `github-<environment>` and `github-main`. The three Azure coordinates
+(`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) are repository-level variables,
+not environment-level, so the build job can read them too.
 
 The smoke test goes **through the frontend**, never the API directly: the API is private, so a
 public `curl` to it would fail even on a healthy deploy. `GET <host>/api/buildings` exercises

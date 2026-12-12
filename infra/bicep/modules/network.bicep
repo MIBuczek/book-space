@@ -11,9 +11,9 @@
 // subnet, so the split is:
 //
 //   snet-fe-integration          delegated to Microsoft.Web/serverFarms, the frontend's outbound path
-//   snet-fe-staging-integration  the frontend's staging slot's outbound path
+//   snet-fe-staging-integration  reserved for a separate slot plan (the slot shares its parent's subnet)
 //   snet-be-integration          the backend's outbound path (it is the database's caller)
-//   snet-be-staging-integration  the backend's staging slot's outbound path
+//   snet-be-staging-integration  reserved for a separate slot plan (the slot shares its parent's subnet)
 //   snet-pe-backend              the backend App Service's private endpoint
 //   snet-pe-database             the Azure DocumentDB cluster's private endpoint
 //
@@ -26,12 +26,15 @@
 // § 1 names only the frontend's integration subnet, but its own topology diagram draws
 // `BE App Service ──▶ DocumentDB, over the private endpoint`, which cannot work without one.
 //
-// **Why the staging slots need their own.** A slot is a separate app: it starts its own
-// container, and the API container connects to the database on boot, so the API slot needs an
-// outbound path to the private database just as production does. A slot cannot share the
-// production app's integration subnet, so each gets a dedicated one. `release.yml` deploys to
-// these slots and warms them before the swap, which is what makes the swap instant and the
-// rollback a single command (FR-015, SC-006).
+// **Why the staging slots share their parent's subnet.** A slot is a separate app: it starts its
+// own container, and the API container connects to the database on boot, so the API slot needs an
+// outbound path to the private database just as production does. But App Service allows at most
+// two regional VNet integrations per plan, and the two production apps already consume them; a
+// third subnet on the same plan is rejected with a generic 500. The slots therefore reuse their
+// parent's integration subnet. The two `*-staging-integration` subnets are created but unused,
+// reserved for a deployment that moves the slots onto a second App Service plan. `release.yml`
+// deploys to these slots and warms them before the swap, which is what makes the swap instant and
+// the rollback a single command (FR-015, SC-006).
 
 @description('Region for the virtual network and the private DNS zone links. All resources sit in the app\'s region.')
 param location string

@@ -33,14 +33,9 @@ resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
     // there is no reason to enable the shared admin account.
     adminUserEnabled: false
     publicNetworkAccess: 'Enabled'
-    policies: {
-      // Keep a small, predictable set of untagged layers; the SHA tags are what is deployed and
-      // they are never pruned by this policy.
-      retentionPolicy: {
-        days: 30
-        status: 'enabled'
-      }
-    }
+    // A retention policy for untagged manifests is a Premium-SKU feature. This registry is
+    // Basic, so no policy is configured here; untagged layers are pruned by the operator, or
+    // the SKU is raised to Premium (a cost decision, not a correctness one).
   }
 }
 

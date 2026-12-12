@@ -61,7 +61,7 @@ param highAvailabilityMode string = 'Disabled'
   '7.0'
   '8.0'
 ])
-param mongoVersion string = '7.0'
+param mongoVersion string = '8.0'
 
 @description('Whether public network access is enabled. Must stay Disabled: the cluster is private (FR-002a).')
 @allowed([
@@ -73,7 +73,7 @@ param publicNetworkAccess string = 'Disabled'
 @description('Tags applied to the cluster.')
 param tags object = {}
 
-resource cluster 'Microsoft.DocumentDB/mongoClusters@2024-10-01-preview' = {
+resource cluster 'Microsoft.DocumentDB/mongoClusters@2026-06-01' = {
   name: clusterName
   location: location
   tags: tags
@@ -85,6 +85,11 @@ resource cluster 'Microsoft.DocumentDB/mongoClusters@2024-10-01-preview' = {
       password: administratorPassword
     }
     serverVersion: mongoVersion
+    // The service requires `sharding` on this API version. `shardCount: 1` is a single shard
+    // (no horizontal sharding), which is the volume decision recorded in research R1.
+    sharding: {
+      shardCount: 1
+    }
     compute: {
       tier: skuTier
     }

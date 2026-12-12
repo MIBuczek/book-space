@@ -189,9 +189,7 @@ module appService 'modules/app-service.bicep' = {
     acrPullIdentityId: identity.outputs.acrPullIdentityId
     imageTag: imageTag
     frontendIntegrationSubnetId: network.outputs.integrationSubnetId
-    frontendStagingIntegrationSubnetId: network.outputs.frontendStagingIntegrationSubnetId
     backendIntegrationSubnetId: network.outputs.backendIntegrationSubnetId
-    backendStagingIntegrationSubnetId: network.outputs.backendStagingIntegrationSubnetId
     apiHostName: '${apiAppName}.azurewebsites.net'
     customDomain: customDomain
     serverSettings: serverSettings
@@ -229,6 +227,32 @@ module databaseEndpoint 'modules/private-endpoint.bicep' = {
     dnsZoneId: network.outputs.mongoDnsZoneId
     tags: commonTags
   }
+}
+
+// `mongodb+srv://` resolves the cluster through an SRV record, not only the A record the private
+// endpoint's zone group creates. Without this record the driver cannot resolve the cluster and the
+// API hangs on the Mongo connection before it starts listening on port 3000.
+resource mongoDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' existing = {
+  name: 'privatelink.mongocluster.cosmos.azure.com'
+}
+
+resource mongoSrvRecord 'Microsoft.Network/privateDnsZones/SRV@2020-06-01' = {
+  parent: mongoDnsZone
+  name: '_mongodb._tcp.${clusterName}'
+  properties: {
+    ttl: 3600
+    srvRecords: [
+      {
+        priority: 0
+        weight: 0
+        port: 10260
+        target: '${clusterName}.privatelink.mongocluster.cosmos.azure.com'
+      }
+    ]
+  }
+  dependsOn: [
+    network
+  ]
 }
 
 // The API staging slot is private too, so it needs its own private endpoint — a slot cannot share
