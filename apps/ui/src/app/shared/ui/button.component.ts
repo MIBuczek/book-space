@@ -28,21 +28,21 @@ type TButtonVariant = 'primary' | 'secondary' | 'danger';
         font: inherit;
         cursor: pointer;
         border: 1px solid transparent;
-        border-radius: 4px;
-        padding: 0.5rem 1rem;
+        border-radius: var(--bs-radius-sm);
+        padding: var(--bs-space-2) var(--bs-space-4);
       }
       .bs-button--primary {
-        background: #2f6f3e;
-        color: #fff;
+        background: var(--bs-color-primary);
+        color: var(--bs-color-on-primary);
       }
       .bs-button--secondary {
-        background: #fff;
-        color: #2f6f3e;
-        border-color: #2f6f3e;
+        background: var(--bs-color-surface);
+        color: var(--bs-color-primary);
+        border-color: var(--bs-color-primary);
       }
       .bs-button--danger {
-        background: #a4262c;
-        color: #fff;
+        background: var(--bs-color-danger);
+        color: var(--bs-color-on-danger);
       }
       .bs-button:disabled {
         opacity: 0.6;

@@ -1914,6 +1914,11 @@
     "@eslint/core" "^1.2.1"
     levn "^0.4.1"
 
+"@fontsource-variable/inter@^5.2.5":
+  version "5.3.2"
+  resolved "https://registry.yarnpkg.com/@fontsource-variable/inter/-/inter-5.3.2.tgz#645bd03c4122c3aec900498e842283d3bd9c45de"
+  integrity sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==
+
 "@harperfast/extended-iterable@^1.0.3":
   version "1.0.5"
   resolved "https://registry.yarnpkg.com/@harperfast/extended-iterable/-/extended-iterable-1.0.5.tgz#be0e33796dcbcb32b40ff7ac44925a1b37e7c006"

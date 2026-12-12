@@ -73,29 +73,29 @@ import { LanguageSwitchComponent } from './language-switch.component';
       .bs-nav {
         display: flex;
         align-items: center;
-        gap: 1.5rem;
-        padding: 1rem 1.5rem;
-        border-bottom: 1px solid #d9d9d9;
+        gap: var(--bs-space-6);
+        padding: var(--bs-space-4) var(--bs-space-6);
+        border-bottom: 1px solid var(--bs-color-border);
       }
       .bs-nav__links {
         display: flex;
-        gap: 1rem;
+        gap: var(--bs-space-4);
         list-style: none;
         margin: 0;
         padding: 0;
       }
       .bs-nav__links a.active {
-        font-weight: 700;
-        color: #2f6f3e;
+        font-weight: var(--bs-font-weight-bold);
+        color: var(--bs-color-primary);
       }
       .bs-nav__brand {
-        font-weight: 700;
+        font-weight: var(--bs-font-weight-bold);
       }
       .bs-nav__session {
         margin-left: auto;
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        gap: var(--bs-space-3);
       }
     `,
   ],

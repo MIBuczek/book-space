@@ -1,4 +1,90 @@
 /* Global styles. */
+@use './styles/tokens';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--bs-font-family);
+  font-size: var(--bs-font-size-16);
+  line-height: var(--bs-line-height-normal);
+  color: var(--bs-color-text);
+  background: var(--bs-color-surface);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0 0 var(--bs-space-2);
+  font-weight: var(--bs-font-weight-semibold);
+  line-height: var(--bs-line-height-tight);
+}
+
+h1 {
+  font-size: var(--bs-font-size-32);
+}
+
+h2 {
+  font-size: var(--bs-font-size-24);
+}
+
+h3 {
+  font-size: var(--bs-font-size-20);
+}
+
+h4 {
+  font-size: var(--bs-font-size-16);
+}
+
+h5 {
+  font-size: var(--bs-font-size-14);
+}
+
+h6 {
+  font-size: var(--bs-font-size-12);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+p {
+  margin: 0 0 var(--bs-space-3);
+}
+
+a {
+  color: var(--bs-color-primary);
+}
+
+a:hover {
+  color: var(--bs-color-primary-hover);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.bs-caption {
+  font-size: var(--bs-font-size-12);
+  line-height: var(--bs-line-height-relaxed);
+  color: var(--bs-color-text-muted);
+}
+
+.bs-text-muted {
+  color: var(--bs-color-text-muted);
+}
 
 /*
  * A visible focus indicator for every keyboard-reachable control (NFR-006, ui-conventions
@@ -6,7 +92,7 @@
  * not leave a ring behind, while a Tab into the same control does.
  */
 :focus-visible {
-  outline: 2px solid #2f6f3e;
+  outline: 2px solid var(--bs-color-focus);
   outline-offset: 2px;
 }
 
@@ -18,8 +104,8 @@
 .bs-modal__actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  gap: var(--bs-space-2);
+  margin-top: var(--bs-space-4);
 }
 
 /*
