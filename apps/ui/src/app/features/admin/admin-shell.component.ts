@@ -55,7 +55,7 @@ import { visibleAdminTabs } from '../../shell/navigation';
         display: flex;
         align-items: center;
         gap: 1rem;
-        border-bottom: 1px solid #d9d9d9;
+        border-bottom: 1px solid var(--bs-color-border);
         padding-bottom: 0.5rem;
         margin-bottom: 1rem;
       }
@@ -68,7 +68,7 @@ import { visibleAdminTabs } from '../../shell/navigation';
       }
       .bs-admin__tabs a.active {
         font-weight: 700;
-        color: #2f6f3e;
+        color: var(--bs-color-primary);
       }
       .bs-admin__tabs book-space-button {
         margin-left: auto;

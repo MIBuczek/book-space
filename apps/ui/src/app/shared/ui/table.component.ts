@@ -75,18 +75,18 @@ interface ITableColumn {
       }
       .bs-table th,
       .bs-table td {
-        border-bottom: 1px solid #d9d9d9;
-        padding: 0.5rem;
+        border-bottom: 1px solid var(--bs-color-border);
+        padding: var(--bs-space-2);
         text-align: left;
         vertical-align: top;
       }
       .bs-table__caption {
         text-align: left;
-        font-weight: 600;
-        padding-bottom: 0.5rem;
+        font-weight: var(--bs-font-weight-semibold);
+        padding-bottom: var(--bs-space-2);
       }
       .bs-table__details td {
-        background: #fafafa;
+        background: var(--bs-color-surface-muted);
       }
     `,
   ],

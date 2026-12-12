@@ -50,8 +50,8 @@ import { TenantStore } from '../core/tenant.store';
         gap: 0.5rem;
         margin-top: auto;
         padding: 1rem 1.5rem;
-        border-top: 1px solid #d9d9d9;
-        color: #5a5a5a;
+        border-top: 1px solid var(--bs-color-border);
+        color: var(--bs-color-text-muted);
         font-size: 0.875rem;
       }
       .bs-footer__links {

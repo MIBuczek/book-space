@@ -40,7 +40,7 @@ let nextInputId = 0;
         font-weight: 600;
       }
       .bs-field__error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
     `,
   ],
