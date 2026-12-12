@@ -17,10 +17,11 @@
 // password. Every environment-specific value is an app setting (FR-007) and none is baked into an
 // image.
 //
-// **A slot is a separate app**, so it cannot share the production app's VNet integration subnet
-// and it gets its own integration below. The backend's staging slot needs its own *private
-// endpoint* too (endpoints cannot be shared), but that one is created at the top level
-// (`private-endpoint.bicep`, keyed on the slot's resource id) and only when
+// **A slot is a separate app**, but it does not get a separate integration subnet: App Service
+// allows at most two regional VNet integrations per plan, and the two production apps already
+// use them. The slot therefore shares its parent's subnet below. The backend's staging slot still
+// needs its own *private endpoint* (endpoints cannot be shared), but that one is created at the
+// top level (`private-endpoint.bicep`, keyed on the slot's resource id) and only when
 // `provisionApiSlotEndpoint` is set: the release flow deploys to the slot and smoke-tests
 // *production* through the frontend (plan § D7), so a slot endpoint is an operator choice, not a
 // release requirement. The frontend's slot needs no private endpoint at all — the frontend is
@@ -65,14 +66,8 @@ param imageTag string = 'latest'
 @description('Resource id of the subnet the frontend VNet integration uses.')
 param frontendIntegrationSubnetId string
 
-@description('Resource id of the subnet the frontend staging slot VNet integration uses.')
-param frontendStagingIntegrationSubnetId string
-
 @description('Resource id of the subnet the backend VNet integration uses.')
 param backendIntegrationSubnetId string
-
-@description('Resource id of the subnet the backend staging slot VNet integration uses.')
-param backendStagingIntegrationSubnetId string
 
 @description('The backend\'s host name, which the frontend nginx proxy targets (`API_UPSTREAM`).')
 param apiHostName string
@@ -115,6 +110,11 @@ resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
 var baseServerSettings = {
   WEBSITES_PORT: '3000'
   DOCKER_REGISTRY_SERVER_URL: 'https://${acrLoginServer}'
+  // The database is private, so its host name resolves only through the VNet-linked private DNS
+  // zone. The container must send DNS queries to Azure DNS and route outbound traffic through the
+  // VNet integration; without both, the API hangs on the Mongo connection and never listens.
+  WEBSITE_DNS_SERVER: '168.63.129.16'
+  WEBSITE_VNET_ROUTE_ALL: '1'
 }
 
 var baseUiSettings = {
@@ -123,6 +123,10 @@ var baseUiSettings = {
   // The frontend's nginx proxy target: the backend's private host name, resolved through the
   // private DNS zone. The UI issues relative `/api` requests, so no CORS is needed (FR-010).
   API_UPSTREAM: 'https://${apiHostName}'
+  // nginx resolves `API_UPSTREAM` at startup; the private backend host name is resolvable only
+  // through the VNet-linked private DNS zone, so the UI container needs the same DNS settings.
+  WEBSITE_DNS_SERVER: '168.63.129.16'
+  WEBSITE_VNET_ROUTE_ALL: '1'
 }
 
 // The backend app. Public inbound off (FR-008); reachable only through its private endpoint.
@@ -211,14 +215,16 @@ resource apiIntegration 'Microsoft.Web/sites/networkConfig@2023-12-01' = {
   }
 }
 
-// The staging slots integrate on their own subnets. A slot is a separate app that starts its own
-// container, and the API container connects to the private database on boot, so without these the
-// slot never becomes healthy and `release.yml`'s warm-up would time out before the swap.
+// The staging slots share their parent app's integration subnet. App Service allows at most two
+// regional VNet integrations per plan, and the two production apps already consume them; a third
+// subnet on the same plan is rejected with a generic 500. The slot is still a separate app with
+// its own container, but its outbound path is the parent's subnet. A deployment that wants
+// dedicated slot subnets must move the slots to a second App Service plan.
 resource uiSlotIntegration 'Microsoft.Web/sites/slots/networkConfig@2023-12-01' = {
   parent: uiSlot
   name: 'virtualNetwork'
   properties: {
-    subnetResourceId: frontendStagingIntegrationSubnetId
+    subnetResourceId: frontendIntegrationSubnetId
   }
 }
 
@@ -226,7 +232,7 @@ resource apiSlotIntegration 'Microsoft.Web/sites/slots/networkConfig@2023-12-01'
   parent: apiSlot
   name: 'virtualNetwork'
   properties: {
-    subnetResourceId: backendStagingIntegrationSubnetId
+    subnetResourceId: backendIntegrationSubnetId
   }
 }
 

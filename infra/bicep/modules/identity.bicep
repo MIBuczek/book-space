@@ -106,6 +106,21 @@ resource federatedCredential 'Microsoft.ManagedIdentity/userAssignedIdentities/f
   }
 }
 
+// The release workflow's `build-and-push` job has no `environment:`, so GitHub presents the
+// branch subject (`ref:refs/heads/main`), not the environment subject. Without this second
+// credential the image build cannot log in to Azure even though the deploy job can.
+resource mainFederatedCredential 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: githubIdentity
+  name: 'github-main'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    audiences: [
+      'api://AzureADTokenExchange'
+    ]
+    subject: 'repo:${githubOwner}/${githubRepo}:ref:refs/heads/main'
+  }
+}
+
 output acrPullIdentityId string = acrPullIdentity.id
 output acrPullIdentityClientId string = acrPullIdentity.properties.clientId
 output acrPullIdentityPrincipalId string = acrPullIdentity.properties.principalId
