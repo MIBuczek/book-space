@@ -231,8 +231,9 @@ Two discrepancies the legacy data forced into the open:
 
 ## R7 — Reporting and export
 
-**Decision**: the API computes the summary and the CSV rows; the UI requests a range and
-renders or downloads the result. PDF is produced from a printable view for the first release.
+**Decision**: the API computes the summary, the CSV rows and the PDF; the UI requests a range
+and renders or downloads the result. The browser print view is retained alongside the PDF (see
+the addendum below).
 
 **Context**: `summary-functions.ts` and `PreviewPDF.tsx` build the report entirely in the
 browser. `PreviewPDF` opens a hardcoded production URL (`sisk-booking-app.web.app`) and writes
@@ -246,6 +247,40 @@ HTML into the new window — it cannot work offline and depends on the deployed 
 
 **Consequence**: the CSV column set from `csv-file-headers.ts` becomes a documented contract
 so the file remains compatible with existing downstream spreadsheets.
+
+### Addendum (#199) — the PDF is server-generated
+
+Open question 8 was answered "the tenant wants an actual document", so `GET
+/reporting/summary.pdf` now renders it. **PDFKit** was chosen over a headless-browser renderer:
+
+- *Headless Chromium (Puppeteer) and HTML-to-PDF* — the recommended option in the issue, and the
+  one that would reuse the on-screen markup most directly. Rejected because the runtime image is
+  `node:24-slim`: Chromium is a ~300 MB native dependency per image, needs system libraries the
+  slim image does not carry, and adds a second process to the request path. The API would also
+  need a server-side copy of the report's HTML, which does not exist today — the report is an
+  Angular template, not a string the server can render.
+- *A pure-JS HTML-to-PDF converter* — none of the maintained ones lay out a table without either
+  a browser engine or their own layout engine, so the dependency cost returns with less control.
+- *PDFKit* — pure JavaScript, no native dependency, and it draws text and rules directly, which
+  is all this report needs.
+
+The cost of that choice is that the layout is code rather than markup, so the content is kept in
+a **pure document model** (`reporting/pdf/report-document.ts`) that the renderer only positions.
+The model takes its labels from `CSV_COLUMNS` and its values from the same `@booking/reporting`
+helpers the CSV calls, so "the PDF and the CSV agree" is a property of the code rather than of a
+review — `report-document.spec.ts` compares the two artefacts' output field by field.
+
+**The font is embedded, and it is not optional.** PDFKit's built-in fonts are WinAnsi-encoded and
+carry no `ą`, `ę`, `ł`, `ń`, `ó`, `ś`, `ź` or `ż`, so a Polish report rendered with them prints
+`Zako?czona`. `apps/server/src/assets/fonts/Inter-Regular.ttf` is the UI's own typeface (SIL Open
+Font License, licence text alongside), instanced at weight 400 from the `@fontsource-variable`
+package the UI already depends on and subsetted to Latin, Latin-1 and Latin Extended-A: 62 KB
+instead of the variable font's ~330 KB, and PDFKit cannot embed a variable font at all.
+
+**The print view is retained.** Printing is what the office does at the desk and needs no round
+trip; the PDF is the artefact that gets filed or e-mailed. Both are built from one summary, so
+they cannot describe the period differently. Removing print would have saved the small print
+stylesheet and taken away a working affordance.
 
 ---
 

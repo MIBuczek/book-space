@@ -131,6 +131,17 @@ const csvFilename = (
 };
 
 /**
+ * The download name for the server-generated PDF (#199).
+ *
+ * It reuses the CSV name and swaps the extension rather than carrying a second pattern: the two
+ * files describe the same client and period, and a second pattern is what would let them drift.
+ * The name is the *browser's* download name; the server sends a fixed `summary.pdf`, because a
+ * caller-influenced response header would be an injection surface.
+ */
+const pdfFilename = (clientName: string | null, period: IReportPeriod, t: TranslateFn): string =>
+  csvFilename(clientName, period, false, t).replace(/\.csv$/, '.pdf');
+
+/**
  * Whether the chosen range can be submitted, and the message to show when it cannot.
  *
  * This is the corrected `updateToMonthDataInForm` (issue #43): the legacy reset `toMonth` to
@@ -257,6 +268,7 @@ export {
   periodText,
   monthLabel,
   csvFilename,
+  pdfFilename,
   rangeError,
   clientDetailRows,
   cityTotals,

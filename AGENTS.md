@@ -1264,17 +1264,69 @@ Three things that are easy to get wrong:
   A deleted booking leaves no orphan reference — the document is gone, so the conflict counter and
   the public calendar cannot see it (SC-003); `conflicts.integration.spec.ts` pins that a rejected
   booking disappears from the counter and its former conflict is unaffected.
-- **The printable report is the page, not a popup.** FR-030/T028 is satisfied by rendering the
-  report in a `bs-printable` node and calling `window.print()`; `styles.scss` hides every other
-  element under `@media print`. The legacy `PreviewPDF.tsx` opened a window at a hardcoded
-  production URL and wrote the HTML into it, which fails offline and depends on the deployment.
-  `ReportExport.print()` is the seam so a spec can stub the global rather than spy on it.
+- **The printable report is the page, not a popup, and the PDF is the server's (#199).** The
+  *print* path renders the report in a `bs-printable` node and calls `window.print()`;
+  `styles.scss` hides every other element under `@media print`. The legacy `PreviewPDF.tsx`
+  opened a window at a hardcoded production URL and wrote the HTML into it, which fails offline
+  and depends on the deployment. `ReportExport.print()` is the seam so a spec can stub the global
+  rather than spy on it. The *download* path is `GET /reporting/summary.pdf`, which the server
+  renders; the tab only names the file (`pdfFilename` reuses `csvFilename` and swaps the
+  extension). Both are kept on purpose — the office prints at the desk with no round trip and
+  files the PDF — and both are built from one summary, so they cannot describe the period
+  differently.
 - **jsdom needs `URL.createObjectURL`/`revokeObjectURL` stubbed for a download spec.** The CSV
   download builds a `Blob` and hands its object URL to an anchor (a `data:` URI has a length
   limit that would silently truncate a large export). `test-setup.ts` installs both when absent,
   the same shape as the `<dialog>` stub, so the real download path is exercised rather than mocked
   away. The anchor must be in the document before `click()` — a detached anchor is ignored by
   Firefox — so a spec asserting the click also asserts the anchor was attached and then removed.
+- **The PDF is a document model plus a renderer, not a string of drawing calls.** `reporting/pdf/
+  report-document.ts` builds every word and number from `CSV_COLUMNS` (labels) and
+  `@booking/reporting` (values) — the same sources the CSV calls — and `report-pdf.ts` only
+  positions them. `report-document.spec.ts` compares the two artefacts field by field, which is
+  the mechanised form of "the PDF and the CSV cannot disagree"; adding a row to the report means
+  adding it to the model, where it is testable without a PDF. `research.md` R7 carries the
+  addendum that chose PDFKit over a headless browser: the runtime image is `node:24-slim`, so
+  Chromium is a ~300 MB native dependency the image cannot carry, and the server has no copy of
+  the Angular report markup to feed an HTML-to-PDF converter anyway.
+- **A Nest handler that returns a `Buffer` answers JSON, not bytes.** A `Buffer` is an object, so
+  the response is `200` with `{"type":"Buffer","data":[…]}` — the content type is right and the
+  file is unopenable, which is exactly the failure a status-only assertion misses. Binary bodies
+  are `StreamableFile` (`new StreamableFile(bytes, {type, disposition})`), which sets both
+  headers. `summary.pdf`'s integration spec decodes the first five bytes rather than checking the
+  status, because the status was `200` in both cases.
+- **PDFKit's built-in fonts have no Polish diacritics, so the font is embedded.** The standard
+  fonts are WinAnsi-encoded and carry no `ą`, `ę`, `ł`, `ń`, `ó`, `ś`, `ź` or `ż` — a report
+  rendered with them prints `Zako?czona`. `apps/server/src/assets/fonts/Inter-Regular.ttf` is the
+  UI's own typeface (SIL OFL, licence text beside it), instanced at weight 400 from the
+  `@fontsource-variable/inter` package the UI already depends on and subsetted to Latin, Latin-1
+  and Latin Extended-A (62 KB). **A variable font cannot be embedded at all** — fontkit rejects
+  the woff2 with `RangeError: Offset is outside the bounds of the DataView` — so the static
+  instance is a build artefact that has to be regenerated with fontTools, not downloaded as-is.
+  `report-pdf.spec.ts` extracts the text back out of the PDF and asserts the diacritics survive;
+  a spec that only checked the file starts with `%PDF-` would pass with every Polish word
+  mangled.
+- **The font ships through the `assets` glob, and `__dirname` in the bundle is the output dir.**
+  `apps/server/project.json` carries `assets: ["apps/server/src/assets"]`, so the TTF lands in
+  `dist/apps/server/assets/fonts/` and the Docker runtime copies it with the rest of
+  `dist/apps/server`. Webpack leaves `__dirname` alone, so `join(__dirname, 'assets/fonts/…')` is
+  the same path in `nx serve` and in the container; `fontPath()` still tries the source-relative
+  and `cwd`-relative forms and names every path it tried when none exists, because a missing
+  asset would otherwise be a bare `ENOENT` at report time.
+- **`pdf-parse` is a dev dependency, and it must be handed a fresh `Uint8Array`.** The bundled
+  pdf.js (1.10) ignores a typed array's `byteOffset`, so a `Buffer.concat` result — a view into
+  Node's pooled 64 KB buffer — is read from the start of the pool and rejected with `bad XRef
+  entry` while the same bytes parsed from a file work. `new Uint8Array(pdf)` copies into an
+  exactly-sized array and is the difference between a green spec and a phantom "corrupt PDF".
+  Import `pdf-parse/lib/pdf-parse.js` directly: the package entry point switches to a debug mode
+  that reads a bundled sample file when `module.parent` is undefined, which is what happens under
+  Jest. The package ships no types, so `reporting/pdf/pdf-parse.d.ts` declares the one function.
+- **`Buffer` and `Uint8Array<ArrayBuffer>` are nominally incompatible under these
+  `@types/node` typings.** `Buffer.slice()` is declared to return `Buffer`, so a `Buffer` fails
+  the structural check wherever `StreamableFile` or `Buffer.concat` wants
+  `Uint8Array<ArrayBuffer>`. The renderer therefore returns `Uint8Array<ArrayBuffer>`, copied
+  once out of its chunk list, instead of casting the type away — and the same type is what the
+  specs hand to `pdf-parse`.
 - **A tab's body is `TAB_COMPONENTS`, and a tab with no entry renders the placeholder.** The
   loader is the exported `tabLoader`, not an inline `??` inside the route map, so the placeholder
   branch is reachable from a spec. Every current tab has a body, so the fallback is dead in

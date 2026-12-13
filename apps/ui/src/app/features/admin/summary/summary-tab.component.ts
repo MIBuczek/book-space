@@ -19,6 +19,7 @@ import {
   cityTotals,
   clientDetailRows,
   csvFilename,
+  pdfFilename,
   periodText,
   rangeError,
 } from './summary-tab';
@@ -48,6 +49,11 @@ const thisMonth = (): Date => {
  * opened in a window at a hardcoded production URL the way `PreviewPDF.tsx` did. The content
  * comes from the same summary the totals are built from, and its vocabulary is the shared
  * `@booking/reporting` one, so the printed report and the CSV cannot disagree.
+ *
+ * The downloadable PDF is the server's (#199): the tab asks `GET /reporting/summary.pdf` for the
+ * same client and period and saves the bytes. Printing is kept as well — the office prints at
+ * the desk without a round trip, and the PDF is what gets filed — and both are built from one
+ * summary, so the two cannot describe the period differently.
  */
 @Component({
   selector: 'book-space-summary-tab',
@@ -157,6 +163,9 @@ const thisMonth = (): Date => {
         <div class="bs-summary__downloads">
           <book-space-button [disabled]="!canGenerate()" (pressed)="downloadClientCsv()">
             {{ 'summary.downloadClient' | translate }}
+          </book-space-button>
+          <book-space-button [disabled]="!canGenerate()" (pressed)="downloadPdf()">
+            {{ 'summary.downloadPdf' | translate }}
           </book-space-button>
           <book-space-button variant="secondary" (pressed)="printReport()">
             {{ 'summary.print' | translate }}
@@ -304,6 +313,20 @@ export class SummaryTabComponent {
     this.reportingApi.summaryCsv({...this.query(), clientId: undefined}).subscribe((csv) =>
       this.reportExport.download(filename, csv)
     );
+  }
+
+  /**
+   * Downloads the server-generated PDF (FR-030, #199). The document is the server's — the tab
+   * only names the file — so the labels, the values and the totals are the ones the CSV and the
+   * JSON summary carry.
+   */
+  downloadPdf(): void {
+    const summary = this.summary();
+    if (summary === null) {
+      return;
+    }
+    const filename = pdfFilename(summary.client.name, this.period(), this.t);
+    this.reportingApi.summaryPdf(this.query()).subscribe((pdf) => this.reportExport.download(filename, pdf));
   }
 
   /** Opens the browser's print dialog over the rendered report (FR-030). */

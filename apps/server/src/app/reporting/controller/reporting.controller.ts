@@ -1,4 +1,4 @@
-import {Controller, Get, Header, Query, UseGuards} from '@nestjs/common';
+import {Controller, Get, Header, Query, StreamableFile, UseGuards} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
 import {ReportingService} from '../service/reporting.service';
 import {SummaryQueryDto} from '../models/summary-query.dto';
@@ -35,5 +35,24 @@ export class ReportingController {
   @Header('Content-Disposition', 'attachment; filename="summary.csv"')
   getSummaryCsv(@Query() query: SummaryQueryDto) {
     return this.reportingService.csv(query);
+  }
+
+  /**
+   * The PDF report (#199, FR-030). The same guard, roles and query DTO as the summary read, so
+   * the document and the JSON describe the same period; `clientId` is required, as it is there.
+   *
+   * The body is a `StreamableFile`, not a returned `Buffer`: Nest serialises an object result as
+   * JSON, and a `Buffer` is an object — returning one answers
+   * `{"type":"Buffer","data":[…]}`, which is a 200 with the right content type and not a PDF.
+   * The filename is fixed rather than derived from the client or the range, because a
+   * caller-influenced name is a header-injection surface.
+   */
+  @Get('summary.pdf')
+  async getSummaryPdf(@Query() query: SummaryQueryDto): Promise<StreamableFile> {
+    const pdf = await this.reportingService.pdf(query);
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: 'attachment; filename="summary.pdf"',
+    });
   }
 }

@@ -96,6 +96,25 @@ const BOOKINGS: readonly ISeedBooking[] = [
   {nick: 'E2E Do zatwierdzenia', accepted: false, personName: 'Wnioskodawca Testowy', startHour: 14, endHour: 16},
 ];
 
+/**
+ * The one client the database carries, so the reporting reads have a subject.
+ *
+ * A client is what `GET /reporting/summary` and `GET /reporting/summary.pdf` are *about*: the
+ * routes take a `clientId`, and a journey that proved the PDF without one would be proving a
+ * `422`. The seeded bookings do not reference it (`clientId` is optional on a booking), so
+ * adding it does not change what the calendar and the bookings table show.
+ */
+const CLIENT = {
+  type: 'COMPANY',
+  name: 'E2E Klub',
+  contactPerson: 'E2E Tester',
+  phone: '123456789',
+  email: 'e2e@example.com',
+  city: 'siechnice',
+  nip: '1234567890',
+  active: true,
+};
+
 export interface E2EBackend {
   /** The connection string the seed writes through. */
   uri: string;
@@ -242,6 +261,9 @@ export async function startBackend(): Promise<E2EBackend> {
     const bookings = db.collection('bookings');
     await bookings.deleteMany({});
     await bookings.insertMany(BOOKINGS.map(bookingDocument));
+    const clients = db.collection('clients');
+    await clients.deleteMany({});
+    await clients.insertOne({...CLIENT, _id: new ObjectId(), createdAt: new Date()});
   };
   await reset();
 

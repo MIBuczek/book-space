@@ -1,4 +1,5 @@
 import {getModelToken} from '@nestjs/mongoose';
+import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import {createMongoTestContext, MongoTestContext} from '../../testing/mongo-test-context';
 
 /**
@@ -253,6 +254,91 @@ describe('reporting over HTTP', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toContain('text/csv');
+    });
+  });
+
+  describe('GET /reporting/summary.pdf', () => {
+    it('answers a PDF file for an office user', async () => {
+      const token = await signIn('office@example.com', 'OFFICE');
+      const clientId = await createClient();
+      await createBooking(clientId);
+
+      const response = await get(`/reporting/summary.pdf?clientId=${clientId}&${range}`, token);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toContain('application/pdf');
+      expect(response.headers.get('content-disposition')).toBe('attachment; filename="summary.pdf"');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-');
+    });
+
+    it('prints the seeded period\'s totals and the CSV vocabulary', async () => {
+      const token = await signIn('office@example.com', 'OFFICE');
+      const clientId = await createClient();
+      await createBooking(clientId);
+      await createBooking(clientId, {bookedTimes: [
+        {
+          day: new Date('2026-03-05T10:00:00Z'),
+          startHours: new Date('2026-03-05T10:00:00Z'),
+          endHours: new Date('2026-03-05T11:00:00Z'),
+          status: 'INITIAL',
+          participants: 4,
+        },
+      ]});
+
+      const response = await get(`/reporting/summary.pdf?clientId=${clientId}&${range}`, token);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      // The copy is required: `pdf-parse`'s pdf.js build ignores a typed array's `byteOffset`,
+      // and the response body arrives as a view into a larger pool.
+      const {text, numpages} = await pdfParse(new Uint8Array(bytes));
+
+      expect(numpages).toBe(1);
+      expect(text).toContain('Podsumowanie najmów');
+      expect(text).toContain('Okres: 03.2026 – 03.2026');
+      expect(text).toContain('Imie i nazwisko: Klub Sportowy');
+      expect(text).toContain('Siechnice');
+      expect(text).toContain('2 rezerwacji, w tym 1 zrealizowanych.');
+      expect(text).toContain('Budynek: Hala sportowa');
+      expect(text).toContain('Status: Zakończona');
+      expect(text).toContain('Status: Nie rozpoczęta');
+    });
+
+    it('lets an administrator download it', async () => {
+      const token = await signIn('admin@example.com', 'ADMIN');
+      const clientId = await createClient();
+      await createBooking(clientId);
+
+      const response = await get(`/reporting/summary.pdf?clientId=${clientId}&${range}`, token);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toContain('application/pdf');
+    });
+
+    it('refuses an employee', async () => {
+      const token = await signIn('employee@example.com', 'EMPLOYEE');
+      const clientId = await createClient();
+
+      const response = await get(`/reporting/summary.pdf?clientId=${clientId}&${range}`, token);
+      expect(response.status).toBe(403);
+    });
+
+    it('refuses an unauthenticated caller', async () => {
+      const response = await get(`/reporting/summary.pdf?clientId=507f1f77bcf86cd799439011&${range}`);
+      expect(response.status).toBe(401);
+    });
+
+    it('requires a client, as the summary read does', async () => {
+      const token = await signIn('office@example.com', 'OFFICE');
+
+      const response = await get(`/reporting/summary.pdf?${range}`, token);
+      expect(response.status).toBe(422);
+    });
+
+    it('answers 404 for an unknown client', async () => {
+      const token = await signIn('office@example.com', 'OFFICE');
+
+      const response = await get(`/reporting/summary.pdf?clientId=507f1f77bcf86cd799439011&${range}`, token);
+      expect(response.status).toBe(404);
     });
   });
 });

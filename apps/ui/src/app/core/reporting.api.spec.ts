@@ -59,6 +59,21 @@ describe('ReportingApi', () => {
     expect(csv).toBe('\uFEFFa;b\r\n');
   });
 
+  it('reads the PDF as a blob so the bytes are not decoded as text', () => {
+    let received: Blob | null = null;
+    api.summaryPdf({clientId: 'c1', fromTheBeginning: true}).subscribe((body) => (received = body));
+
+    const request = httpMock.expectOne((candidate) => candidate.url === '/api/reporting/summary.pdf');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.params.get('clientId')).toBe('c1');
+    expect(request.request.params.get('fromTheBeginning')).toBe('true');
+    const pdf = new Blob(['%PDF-1.7'], {type: 'application/pdf'});
+    request.flush(pdf);
+
+    expect(received).toBe(pdf);
+  });
+
   it('omits an absent client id for the all-clients export', () => {
     api.summaryCsv({}).subscribe();
 

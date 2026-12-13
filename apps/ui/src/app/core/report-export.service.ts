@@ -24,9 +24,13 @@ export class ReportExport {
    * has a length limit in some browsers, which would silently truncate the export. The anchor is
    * appended before `click()` because a detached anchor is ignored by Firefox, and the object URL
    * is revoked afterwards so the blob is not retained.
+   *
+   * A `Blob` argument is saved as it arrived: the PDF comes from the server already typed
+   * `application/pdf`, and re-wrapping it in a CSV blob would label the file wrongly.
    */
-  download(filename: string, content: string): void {
-    const blob = new Blob([content], {type: 'text/csv;charset=utf-8'});
+  download(filename: string, content: string | Blob): void {
+    const blob =
+      content instanceof Blob ? content : new Blob([content], {type: 'text/csv;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -37,7 +41,13 @@ export class ReportExport {
     URL.revokeObjectURL(url);
   }
 
-  /** Opens the browser's print dialog, which prints the `bs-printable` report (FR-030). */
+  /**
+   * Opens the browser's print dialog, which prints the `bs-printable` report (FR-030).
+   *
+   * The print view is retained alongside the server-generated PDF (#199): printing is what the
+   * office does at the desk, and it needs no round trip, while the PDF is the artefact that is
+   * filed or e-mailed. Both read the same summary, so they cannot disagree.
+   */
   print(): void {
     window.print();
   }

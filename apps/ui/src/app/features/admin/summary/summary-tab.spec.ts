@@ -7,6 +7,7 @@ import {
   clientDetailRows,
   csvFilename,
   monthLabel,
+  pdfFilename,
   periodLabel,
   periodText,
   rangeError,
@@ -105,6 +106,12 @@ describe('csvFilename', () => {
 
   it('names the all-clients export after every client', () => {
     expect(csvFilename(null, period(), true, t)).toBe('wszyscy klienci (3-5.2026).csv');
+  });
+
+  it('names the PDF after the client and the range, like the CSV', () => {
+    // One pattern, two extensions: the two files describe the same client and period.
+    expect(pdfFilename('Klub Sportowy', period(), t)).toBe('klub sportowy (3-5.2026).pdf');
+    expect(pdfFilename('Klub', period({fromTheBeginning: true}), t)).toBe('klub (od początku).pdf');
   });
 
   it('uses "od początku" for a from-the-beginning export', () => {

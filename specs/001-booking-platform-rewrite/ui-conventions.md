@@ -438,6 +438,14 @@ Both are Polish, and neither is UI copy:
 The shared *report vocabulary* (statuses, cities, payments) that both the CSV and the printable
 report print lives in `libs/reporting`, so the export and the report cannot disagree.
 
+The downloadable **PDF** is the server's too (#199, FR-030): `GET /reporting/summary.pdf` renders
+it in `apps/server/src/app/reporting/pdf/`, and the Summary tab only names the file. Its labels are
+the CSV columns and its values the `libs/reporting` vocabulary, so a third artefact printing the
+same period cannot drift from the other two. The in-page print view stays: printing is the desk
+affordance and needs no round trip, the PDF is what gets filed. A screen must not build a PDF or
+print layout of its own — that is how `PreviewPDF.tsx` ended up writing HTML into a window opened
+at a hardcoded production URL.
+
 ## Shared UI kit (T032)
 
 Built once in `apps/ui/src/app/shared`, then used everywhere. No feature reimplements a
