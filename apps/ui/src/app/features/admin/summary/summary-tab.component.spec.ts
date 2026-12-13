@@ -149,6 +149,9 @@ describe('SummaryTabComponent', () => {
     expect(text).toContain('Klub Sportowy');
     expect(text).toContain('Hala sportowa');
     expect(text).toContain('Zakończona');
+    // The report is the page's card *and* the printable region: the print stylesheet keeps the
+    // `bs-printable` node visible and drops the card's shadow.
+    expect(element(fixture).querySelector('.bs-card.bs-printable')).not.toBeNull();
   });
 
   it('shows an error message when the summary request fails', async () => {

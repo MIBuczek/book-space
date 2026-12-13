@@ -138,6 +138,15 @@ describe('BookingRequestComponent', () => {
 
   const bookingRequest = () => httpMock.expectOne((request) => request.url === '/api/bookings');
 
+  it('renders the form as one card around its fieldset sections', async () => {
+    const fixture = await render();
+    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+
+    expect(form.classList).toContain('bs-card');
+    // The fieldsets are sections inside the card, not surfaces of their own.
+    expect(form.querySelectorAll('fieldset').length).toBeGreaterThan(1);
+  });
+
   it('loads the facilities and offers their sizes', async () => {
     const fixture = await render();
     expect(fixture.componentInstance.sizeSelectOptions().map((option) => option.value)).toEqual([

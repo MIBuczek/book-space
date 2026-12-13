@@ -86,34 +86,35 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
         <span class="bs-calendar__title">{{ periodLabel() }}</span>
       </div>
 
-      @if (building() === '') {
-        <p>{{ 'calendar.chooseFacility' | translate }}</p>
-      } @else if (bookingsResource.isLoading()) {
-        <p role="status">{{ 'calendar.loading' | translate }}</p>
-      } @else if (bookingsResource.status() === 'error') {
-        <p role="alert">{{ 'calendar.loadError' | translate }}</p>
-      } @else if (view() === 'list' || view() === 'month') {
-        <ul class="bs-calendar__list">
-          @for (event of events(); track event.id) {
-            <li>
-              <button type="button" class="bs-event" (click)="select(event)">
-                <span class="bs-event__day">{{ event.day }}</span>
-                <span class="bs-event__title">{{ event.title }}</span>
-                <span class="bs-event__time">{{ event.start }}–{{ event.end }}</span>
-                <span class="bs-event__status">{{ statusText(event) }}</span>
-              </button>
-            </li>
-          } @empty {
-            <li>{{ 'calendar.empty' | translate }}</li>
-          }
-        </ul>
-      } @else {
-        <div class="bs-calendar__grid">
-          <div class="bs-calendar__ruler">
-            <div class="bs-calendar__corner"></div>
-            @for (hour of hours; track hour) {
-              <div class="bs-calendar__hour">{{ hour }}:00</div>
+      <div class="bs-card bs-calendar__body">
+        @if (building() === '') {
+          <p>{{ 'calendar.chooseFacility' | translate }}</p>
+        } @else if (bookingsResource.isLoading()) {
+          <p role="status">{{ 'calendar.loading' | translate }}</p>
+        } @else if (bookingsResource.status() === 'error') {
+          <p role="alert">{{ 'calendar.loadError' | translate }}</p>
+        } @else if (view() === 'list' || view() === 'month') {
+          <ul class="bs-calendar__list">
+            @for (event of events(); track event.id) {
+              <li>
+                <button type="button" class="bs-event" (click)="select(event)">
+                  <span class="bs-event__day">{{ event.day }}</span>
+                  <span class="bs-event__title">{{ event.title }}</span>
+                  <span class="bs-event__time">{{ event.start }}–{{ event.end }}</span>
+                  <span class="bs-event__status">{{ statusText(event) }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li>{{ 'calendar.empty' | translate }}</li>
             }
+          </ul>
+        } @else {
+          <div class="bs-calendar__grid">
+            <div class="bs-calendar__ruler">
+              <div class="bs-calendar__corner"></div>
+              @for (hour of hours; track hour) {
+                <div class="bs-calendar__hour">{{ hour }}:00</div>
+              }
           </div>
           @for (column of columns(); track column.day) {
             <div class="bs-calendar__column">
@@ -139,12 +140,14 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
         </div>
       }
 
+      </div>
+
       @if (!isStaff()) {
         <p class="bs-calendar__notice">{{ 'calendar.publicNotice' | translate }}</p>
       }
 
       @if (selected(); as event) {
-        <section class="bs-calendar__details" [attr.aria-label]="'calendar.detailsAria' | translate">
+        <section class="bs-card bs-calendar__details" [attr.aria-label]="'calendar.detailsAria' | translate">
           <h2>{{ 'calendar.detailsTitle' | translate }}</h2>
           <dl>
             <dt>{{ 'calendar.fields.name' | translate }}</dt>
@@ -176,27 +179,30 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
   styles: [
     `
       .bs-page {
-        padding: 1.5rem;
+        padding: var(--bs-space-6);
       }
       .bs-calendar__controls,
       .bs-calendar__period {
         display: flex;
         align-items: flex-end;
-        gap: 1rem;
+        gap: var(--bs-space-4);
         flex-wrap: wrap;
-        margin-bottom: 1rem;
+        margin-bottom: var(--bs-space-4);
       }
       .bs-calendar__views {
         display: flex;
-        gap: 0.5rem;
+        gap: var(--bs-space-2);
       }
       .bs-calendar__title {
-        font-weight: 700;
+        font-weight: var(--bs-font-weight-bold);
         align-self: center;
+      }
+      .bs-calendar__body {
+        margin-bottom: var(--bs-space-4);
       }
       .bs-calendar__grid {
         display: flex;
-        gap: 0.5rem;
+        gap: var(--bs-space-2);
         overflow-x: auto;
       }
       .bs-calendar__ruler,
@@ -208,12 +214,12 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
       .bs-calendar__hour,
       .bs-calendar__cell {
         height: 3rem;
-        border-top: 1px solid #d9d9d9;
-        font-size: 0.75rem;
+        border-top: 1px solid var(--bs-color-border);
+        font-size: var(--bs-font-size-12);
       }
       .bs-calendar__day {
-        font-weight: 600;
-        padding: 0.25rem 0;
+        font-weight: var(--bs-font-weight-semibold);
+        padding: var(--bs-space-1) 0;
       }
       .bs-event {
         display: flex;
@@ -221,9 +227,9 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
         align-items: flex-start;
         width: 100%;
         border: none;
-        border-radius: 4px;
-        padding: 0.25rem;
-        color: #fff;
+        border-radius: var(--bs-radius-sm);
+        padding: var(--bs-space-1);
+        color: var(--bs-color-white);
         cursor: pointer;
         text-align: left;
       }
@@ -233,17 +239,15 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
         padding: 0;
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
+        gap: var(--bs-space-1);
       }
       .bs-calendar__notice {
-        margin-top: 1rem;
-        font-size: 0.875rem;
-        color: #454545;
+        margin-top: var(--bs-space-4);
+        font-size: var(--bs-font-size-14);
+        color: var(--bs-color-text-muted);
       }
       .bs-calendar__details {
-        margin-top: 1.5rem;
-        border-top: 1px solid #d9d9d9;
-        padding-top: 1rem;
+        margin-top: var(--bs-space-4);
       }
     `,
   ],

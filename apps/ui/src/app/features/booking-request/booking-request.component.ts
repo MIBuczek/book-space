@@ -76,7 +76,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
       @if (submitted()) {
         <p class="bs-request__success" role="status">{{ 'bookingRequest.success' | translate }}</p>
       } @else {
-        <form (submit)="submit($event)" novalidate>
+        <form class="bs-card" (submit)="submit($event)" novalidate>
           <fieldset>
             <legend>{{ 'bookingRequest.legends.facility' | translate }}</legend>
             <book-space-select
@@ -300,14 +300,24 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
   styles: [
     `
       .bs-page {
-        padding: 1.5rem;
+        padding: var(--bs-space-6);
         max-width: 40rem;
       }
+      /* The card is the panel; a fieldset is a section inside it, so the browser's own
+         border and legend-inset are removed and the legend carries the section heading. */
       fieldset {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
-        margin-bottom: 1.5rem;
+        gap: var(--bs-space-3);
+        margin: 0 0 var(--bs-space-6);
+        border: none;
+        padding: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: var(--bs-space-3);
+        font-size: var(--bs-font-size-20);
+        font-weight: var(--bs-font-weight-semibold);
       }
       .bs-request__slots {
         list-style: none;
@@ -315,13 +325,13 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         padding: 0;
       }
       .bs-request__warning {
-        color: #8a6d00;
+        color: var(--bs-color-warning);
       }
       .bs-request__error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
       .bs-request__success {
-        color: #2f6f3e;
+        color: var(--bs-color-success);
       }
       .bs-request__rodo {
         display: flex;
