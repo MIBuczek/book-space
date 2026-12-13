@@ -1,5 +1,6 @@
 import {ConflictException, HttpException, HttpStatus, Injectable, NotFoundException, UnprocessableEntityException} from '@nestjs/common';
 import {InjectModel} from '@nestjs/mongoose';
+import {ConfigService} from '@nestjs/config';
 import {Booking, TBooking} from '../schemas/booking.schema';
 import {BookingDto} from '../models/booking.dto';
 import {Model} from 'mongoose';
@@ -15,14 +16,48 @@ import {currentActorId} from '../../logging/request-context';
 import {bookedDays, findConflictingBookingIds, findConflictsWith} from '../conflicts/conflicts';
 import {findIntraBookingOverlap} from '@booking/rules';
 import {StructuredHttpException} from '../../config/structured-http-exception';
+import {NotificationService} from '../../notification/service/notification.service';
+import type {INotifiableBooking} from '../../notification/mail/booking-email';
 import {isSizeOffered, FACILITY_INACTIVE_MESSAGE, SIZE_NOT_OFFERED_MESSAGE} from '../size/size-rule';
+import {
+  cancelRefusal,
+  cancelTokenMatches,
+  cancelledSlots,
+  hashCancelToken,
+  newCancelToken,
+} from '../cancel/cancel-token';
+
+/**
+ * The `modifiedBy` value for a cancellation the applicant performed.
+ *
+ * The route carries no authenticated identity, so `currentActorId()` would be empty and the
+ * change would read as unattributed. A fixed label is the honest record: the applicant did
+ * it, and the token they held is what proved it. It is also not a user id, so it can never
+ * collide with one.
+ */
+const APPLICANT_ACTOR = 'applicant';
+
+/**
+ * The created document as a plain object.
+ *
+ * A hydrated document keeps its fields on internals, so spreading it directly yields the
+ * schema's plumbing rather than the record; `toJSON()` is what the serializer uses for the
+ * same reason. A stubbed `create()` in a unit spec resolves a plain object instead, so both
+ * shapes are accepted here rather than forcing every stub to grow a `toJSON`.
+ */
+const toPlain = (document: object): Record<string, unknown> => {
+  const candidate = document as {toJSON?: () => Record<string, unknown>};
+  return typeof candidate.toJSON === 'function' ? candidate.toJSON() : (document as Record<string, unknown>);
+};
 
 @Injectable()
 export class BookingService {
   constructor(
     @InjectModel('Booking') private bookingModel: Model<Booking>,
     @InjectModel('Building') private buildingModel: Model<Building>,
-    private readonly logger: StructuredLogger
+    private readonly logger: StructuredLogger,
+    private readonly configService: ConfigService,
+    private readonly notifications: NotificationService
   ) {}
 
   /**
@@ -87,12 +122,22 @@ export class BookingService {
    * boolean rather than a virtual because the legacy reporting reads it directly. Computing
    * it here, from the same body the add-ons come from, is what keeps the two from disagreeing
    * — a caller-supplied `extraOptions` would be a second source of truth for the same fact.
+   *
+   * A public submission is issued a self-cancellation token (issue #194): 32 random bytes,
+   * stored as a SHA-256 hash on the booking and returned **once**, in this response. The
+   * applicant has no account, so the token is the only thing that can later prove the same
+   * person is asking to cancel. It is not returned by any read (`cancelTokenHash` is
+   * `select: false`), and the response object is rebuilt here because a freshly created
+   * document carries the hash in memory even though the schema hides it on a query — a
+   * `create()` result is not a read.
    */
   async createBooking(booking: BookingDto, createdBy: string | undefined, isPublic: boolean) {
     if (isPublic && booking.rodoAcknowledgement !== true) {
       this.logger.warn('booking.create.rejected', {actorId: currentActorId(), reason: 'rodo_missing'});
       throw new UnprocessableEntityException('The RODO acknowledgement is required');
     }
+
+    const cancelToken = isPublic ? newCancelToken() : undefined;
 
     try {
       await this.assertSizeOffered(booking.size, booking.place);
@@ -111,11 +156,127 @@ export class BookingService {
         accepted: false,
         archive: false,
         extraOptions: (booking.selectedOptions?.length ?? 0) > 0,
+        cancelTokenHash: cancelToken === undefined ? undefined : hashCancelToken(cancelToken),
       });
-      this.logger.log('booking.created', {bookingId: created._id, actorId: currentActorId()});
-      return created;
+      this.logger.log('booking.created', {bookingId: created._id, actorId: currentActorId(), public: isPublic});
+      const plain = {...toPlain(created)};
+      delete plain.cancelTokenHash;
+      if (cancelToken === undefined) {
+        return plain;
+      }
+      await this.sendCancellationLink(plain, cancelToken);
+      return {...plain, cancelToken};
     } catch (e) {
       this.logger.error('booking.create.failed', {actorId: currentActorId(), error: errorMessage(e)});
+      throw new HttpException(errorMessage(e), errorStatus(e));
+    }
+  }
+
+  /**
+   * Mails the applicant the link that cancels the request they just submitted (issue #194).
+   *
+   * Best-effort by design. The booking is already stored and the token is in the response, so
+   * a mail failure is logged and the create still succeeds: turning it into an error would
+   * invite the applicant to resubmit and leave two identical requests behind. The token itself
+   * is never logged — the failure record names the reason, not the capability.
+   *
+   * Without `PUBLIC_APP_URL` the link cannot be built, so no mail is sent and the skip is
+   * logged. That is the deployment that has not set the UI origin yet; it still returns the
+   * token, so the confirmation page keeps working.
+   */
+  private async sendCancellationLink(
+    plain: Record<string, unknown>,
+    cancelToken: string
+  ): Promise<void> {
+    const baseUrl = this.configService.get<string>('PUBLIC_APP_URL');
+    if (!baseUrl) {
+      this.logger.warn('booking.cancel_link.skipped', {reason: 'no_public_app_url'});
+      return;
+    }
+
+    // The fragment, not a query string: a fragment is never sent to a server and never carried
+    // in a `Referer`, so the capability does not reach an access log on the way back.
+    const link = `${baseUrl.replace(/\/+$/, '')}/cancel-booking/${String(plain['_id'])}#token=${cancelToken}`;
+
+    try {
+      await this.notifications.notifyBookingReceived(
+        plain as unknown as INotifiableBooking,
+        link
+      );
+    } catch (e) {
+      this.logger.warn('booking.cancel_link.failed', {error: errorMessage(e)});
+    }
+  }
+
+  /**
+   * Cancels a booking on the applicant's say-so (issue #194, spec.md §9 Q2).
+   *
+   * The booking is found by id and then checked against the token, rather than searched by
+   * token hash: the id is in the link and the hash is indexed by nothing, so a lookup by
+   * hash would be a collection scan on every attempt. A booking that does not exist, has no
+   * token (a staff-created record), or whose hash does not match is **the same `404`** — a
+   * distinct answer for "exists but wrong token" would let an anonymous caller enumerate
+   * booking ids.
+   *
+   * `accepted` and `DONE` slots are refused with `409` and a message that names the way out
+   * (contact staff), because both mean the office has already acted on the record (FR-018).
+   * Cancelling is a status transition on the slots, never a delete: the audit trail, the
+   * staff view and the conflict counter all read the stored slots, and a hard delete is the
+   * staff rejection route, not this one.
+   *
+   * The write is one `findOneAndUpdate` so the slots and the audit stamp cannot be separated
+   * by a concurrent change (FR-016). `modifiedBy` records that the applicant did it — the
+   * route carries no authenticated identity, so a `currentActorId()` would be empty and the
+   * change would read as unattributed.
+   */
+  async cancelByToken(_id: string, token: string) {
+    try {
+      const booking = await this.bookingModel.findOne({_id}).select('+cancelTokenHash');
+      if (!booking || !cancelTokenMatches(token, booking.cancelTokenHash)) {
+        this.logger.warn('booking.cancel.rejected', {bookingId: _id, reason: 'token'});
+        throw new NotFoundException('Booking not found');
+      }
+
+      const refusal = cancelRefusal(booking);
+      if (refusal) {
+        this.logger.warn('booking.cancel.rejected', {bookingId: _id, reason: refusal});
+        // A structured body rather than a bare message: the two refusals are different
+        // situations for the applicant ("your booking is confirmed" vs "part of it is
+        // already settled"), and the UI owns the wording, so it needs the reason rather
+        // than an English sentence it would have to pattern-match.
+        throw new StructuredHttpException(
+          {
+            statusCode: HttpStatus.CONFLICT,
+            message: 'This booking can no longer be cancelled online',
+            error: 'Conflict',
+            reason: refusal,
+          },
+          HttpStatus.CONFLICT
+        );
+      }
+
+      // Mongoose subdocuments keep their fields on internals, so spreading one yields the
+      // plumbing rather than a slot and the write would leave the statuses unchanged.
+      // `toObject()` is what produces the plain shape the update needs — the same reason the
+      // created document is converted before its hash is stripped.
+      const slots = (booking.bookedTimes ?? []).map((slot) => slot.toObject() as {status: string});
+
+      const updated = await this.bookingModel.findOneAndUpdate(
+        {_id},
+        {
+          bookedTimes: cancelledSlots(slots),
+          modifiedBy: currentActorId() || APPLICANT_ACTOR,
+          modifiedAt: new Date(),
+        },
+        {new: true}
+      );
+      this.logger.log('booking.cancelled', {bookingId: _id, actorId: APPLICANT_ACTOR});
+      return updated;
+    } catch (e) {
+      if (e instanceof HttpException) {
+        throw e;
+      }
+      this.logger.error('booking.cancel.failed', {bookingId: _id, error: errorMessage(e)});
       throw new HttpException(errorMessage(e), errorStatus(e));
     }
   }

@@ -155,7 +155,9 @@
     "seriesBackwards": "Data zakończenia serii nie może być wcześniejsza niż jej początek.",
     "chooseFacility": "Wybierz obiekt.",
     "sendValidation": "Nie udało się wysłać prośby. Sprawdź dane i spróbuj ponownie.",
-    "sendGeneric": "Nie udało się wysłać prośby. Spróbuj ponownie później."
+    "sendGeneric": "Nie udało się wysłać prośby. Spróbuj ponownie później.",
+    "cancelHint": "Zapisz ten link — pozwala anulować prośbę bez logowania. Link nie jest wysyłany e-mailem, więc po zamknięciu tej strony nie będzie można go odzyskać.",
+    "cancelLink": "Anuluj tę prośbę o rezerwację"
   },
   "bookings": {
     "title": "Lista rezerwacji",
@@ -570,5 +572,16 @@
       "OFFICE": "Biuro",
       "EMPLOYEE": "Pracownik"
     }
+  },
+  "cancelBooking": {
+    "title": "Anulowanie prośby o rezerwację",
+    "question": "Czy chcesz anulować tę prośbę o rezerwację? Tej operacji nie można cofnąć.",
+    "confirm": "Anuluj prośbę",
+    "done": "Twoja prośba o rezerwację została anulowana.",
+    "missingToken": "Ten link jest niekompletny. Otwórz link z potwierdzenia rezerwacji.",
+    "invalid": "Nie znaleźliśmy rezerwacji dla tego linku. Link może być nieaktualny.",
+    "accepted": "Ta rezerwacja została już zatwierdzona, więc nie można jej anulować przez internet. Skontaktuj się z nami.",
+    "resolved": "Część tej rezerwacji została już rozliczona, więc nie można jej anulować przez internet. Skontaktuj się z nami.",
+    "error": "Nie udało się anulować prośby. Spróbuj ponownie później."
   }
 }

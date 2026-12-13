@@ -212,6 +212,25 @@ export class Booking {
     type: Date
   })
   modifiedAt?: Date;
+
+  /**
+   * The SHA-256 of the self-cancellation token issued to a public submitter (issue #194).
+   *
+   * `select: false` is the load-bearing part: every read — the staff list, the single read,
+   * the reporting queries — omits the field unless a query asks for it explicitly, and only
+   * `cancelByToken` does. A projection would have to be remembered at each call site, and
+   * one forgotten `.lean()` would publish the hash; the schema is where the rule cannot be
+   * forgotten.
+   *
+   * Absent on a staff-created booking, which has no public submitter to issue a token to.
+   * A booking without the field cannot be self-cancelled, which is the correct reading: the
+   * staff member who created it is the one who may change it.
+   */
+  @Prop({
+    type: String,
+    select: false
+  })
+  cancelTokenHash?: string;
 }
 
 export const BookingSchema = SchemaFactory.createForClass(Booking);

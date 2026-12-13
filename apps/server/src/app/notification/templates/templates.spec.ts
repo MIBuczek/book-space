@@ -16,6 +16,7 @@ describe('notification templates', () => {
   it('declares the four legacy templates and the two applicant templates', () => {
     expect([...TEMPLATE_IDS].sort()).toEqual([
       'booking-approved',
+      'booking-created',
       'booking-facility',
       'booking-rejected',
       'booking-staff',
@@ -32,6 +33,7 @@ describe('notification templates', () => {
   });
 
   it('gives the applicant templates no legacy id, because the legacy app never sent them', () => {
+    expect(NOTIFICATION_TEMPLATES['booking-created'].legacyTemplateId).toBeUndefined();
     expect(NOTIFICATION_TEMPLATES['booking-approved'].legacyTemplateId).toBeUndefined();
     expect(NOTIFICATION_TEMPLATES['booking-rejected'].legacyTemplateId).toBeUndefined();
   });
@@ -39,6 +41,7 @@ describe('notification templates', () => {
   it('documents the recipient each template resolves to', () => {
     expect(NOTIFICATION_TEMPLATES['booking-facility'].recipient).toBe('FACILITY');
     expect(NOTIFICATION_TEMPLATES['booking-staff'].recipient).toBe('STAFF');
+    expect(NOTIFICATION_TEMPLATES['booking-created'].recipient).toBe('APPLICANT');
     expect(NOTIFICATION_TEMPLATES['booking-approved'].recipient).toBe('APPLICANT');
     expect(NOTIFICATION_TEMPLATES['booking-rejected'].recipient).toBe('APPLICANT');
     expect(NOTIFICATION_TEMPLATES['contact-message'].recipient).toBe('CONTACT');
@@ -62,10 +65,17 @@ describe('notification templates', () => {
     );
   });
 
+  it('makes the cancellation link a required variable of the receipt (issue #194)', () => {
+    // Required, not optional: a receipt with no way to cancel is the defect the template exists
+    // to prevent, and the renderer throws on an unsupplied required placeholder.
+    expect(requiredVariables(NOTIFICATION_TEMPLATES['booking-created'])).toContain('cancelLink');
+    expect(requiredVariables(NOTIFICATION_TEMPLATES['booking-approved'])).not.toContain('cancelLink');
+  });
+
   it('does not carry the facility-only variables on the applicant templates', () => {
     // The applicant is the requestor, not the facility, so the facility's own address and the
     // "who asked" framing do not belong in the decision e-mail.
-    for (const templateId of ['booking-approved', 'booking-rejected'] as const) {
+    for (const templateId of ['booking-created', 'booking-approved', 'booking-rejected'] as const) {
       const declared = requiredVariables(NOTIFICATION_TEMPLATES[templateId]);
       expect(declared).not.toContain('buildingEmail');
       expect(declared).not.toContain('email');
@@ -116,6 +126,24 @@ describe('every declared variable is populated for a complete booking', () => {
       expect(text).not.toContain('{{');
     }
   );
+
+  it('booking-created, with the cancellation link the create path supplies', () => {
+    const template = NOTIFICATION_TEMPLATES['booking-created'];
+    const variables = {
+      ...bookingVariables(completeBooking, undefined, 'Book Space'),
+      cancelLink: 'https://example.test/cancel-booking/b1#token=abc',
+    };
+
+    for (const name of requiredVariables(template)) {
+      expect(variables[name as keyof typeof variables]).toBeDefined();
+      expect(variables[name as keyof typeof variables]).not.toBe('');
+    }
+
+    const {subject, text} = renderTemplate(template, variables);
+    expect(subject).not.toContain('{{');
+    expect(text).not.toContain('{{');
+    expect(text).toContain('https://example.test/cancel-booking/b1#token=abc');
+  });
 
   it.each(['contact-message', 'employee-message'] as const)('%s', (templateId) => {
     const template = NOTIFICATION_TEMPLATES[templateId];

@@ -857,6 +857,48 @@ Three things that are easy to get wrong:
   several `T05x` tasks were referenced in prose before they had an entry. The issue title is
   the authority, because that is what a `Closes #N` line resolves to.
 
+## Public self-cancellation (issue #194, spec.md §9 Q2)
+
+- **The applicant has no account, so the token is the identity.** A public create issues 32
+  random bytes (`bookings/cancel/cancel-token.ts`), stores only their SHA-256 hash
+  (`cancelTokenHash`, `select: false`), and returns the token **once** in the create response.
+  It is never returned by a read, and the stored value cannot be replayed as a capability.
+- **A wrong token and a missing booking are the same `404`.** `cancelByToken` looks the record
+  up by id and compares the token against it rather than searching by hash: the id is in the
+  link and the hash is indexed by nothing, so a lookup by hash would scan the collection on
+  every attempt. Answering "exists, wrong token" separately would let an anonymous caller
+  enumerate booking ids, which is the exposure the whole token exists to prevent.
+- **Cancelling is a status transition, never a delete.** Every slot becomes `CANCELED` and
+  `modifiedBy` records `applicant`, so the audit trail, the staff view and the conflict counter
+  still see the record. A hard delete is the staff rejection route (#196), not this one. A
+  booking the office has already acted on is refused with `409` carrying a `reason`
+  (`accepted` / `resolved`), because the UI owns the wording and would otherwise have to
+  pattern-match an English sentence.
+- **The token travels in the body, and the link puts it in the URL fragment.** A token in a
+  path or query string lands in an access log and in a `Referer`; a fragment is not sent to a
+  server at all. `POST /bookings/{_id}/cancel` reads `{token}` from the body for the same
+  reason — a `GET` cancel route would be triggerable by a link preview or a prefetch, which is
+  why the UI never cancels on load.
+- **The receipt e-mail is sent by the create path, best-effort.** `booking-created` carries
+  `{{cancelLink}}` as a **required** variable, so a receipt with no way to cancel fails the
+  render rather than shipping. `BookingService.sendCancellationLink` catches the send and logs
+  `booking.cancel_link.failed`: the booking and the token are already committed, so turning a
+  mail failure into an error would invite a resubmission and leave two identical requests
+  behind. Without `PUBLIC_APP_URL` the link cannot be built, so the send is skipped and logged
+  (`booking.cancel_link.skipped`) and the create still returns the token — the confirmation
+  page keeps working in a deployment that has not set the origin.
+- **`BookingsModule` imports `NotificationModule` for exactly this one send.** The applicant
+  *decision* notification (T062) is still an explicit operator action and `BookingsModule` does
+  not use it; the receipt is different because the token it hands back is useless if the page
+  carrying it is closed. `NotificationModule` exports `NotificationService` for that.
+- **The UI reads the token from the fragment and waits for a click.** `CancelBookingComponent`
+  parses `#token=` out of the route fragment; the request is sent only when the applicant
+  presses "Anuluj prośbę". Cancelling on load would make the link a one-click delete for
+  anything that follows URLs, and an error page would be the first thing a visitor sees.
+- **`cancel-request.cy.ts` is the P1 journey, and it needs `PUBLIC_APP_URL` unset to be
+  deterministic.** The e2e stack sets no mail transport, so the create path's receipt send is
+  skipped; the spec reads the token from the create response instead of from a mailbox.
+
 ## Angular UI conventions that are easy to break
 
 - **A dialog is `ModalComponent` (native `<dialog>`), never a `<section role="dialog">` (T048,

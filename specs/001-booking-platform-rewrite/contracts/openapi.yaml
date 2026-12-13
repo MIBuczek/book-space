@@ -451,10 +451,66 @@ paths:
             schema: {$ref: '#/components/schemas/BookingDto'}
       responses:
         '201':
-          description: Created
+          description: >
+            Created. A public submission additionally carries `cancelToken`: the only copy of
+            the self-cancellation capability (issue #194). It is returned **once** here and
+            mailed to `personEmail`; no read returns it again. A staff submission carries no
+            token, because staff cancel through `DELETE /bookings/{_id}`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingCreated'}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /bookings/{_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [bookings]
+      summary: Cancel a booking request with its token (public)
+      description: >
+        Public, rate-limited. Cancels the booking the token was issued for and nothing else:
+        the id names the record and the token proves the caller is the applicant. The token
+        travels in the **body**, never in the path or the query, so it does not land in an
+        access log; the link that carries it puts it in the URL **fragment**, which browsers
+        do not send to a server.
+
+        Cancelling is a status transition — every slot becomes `CANCELED` — never a delete, so
+        the audit trail, the staff view and the conflict counter still see the record. A
+        booking the office has already acted on (accepted, or with a `DONE` slot) is refused
+        with `409` and the caller is directed to staff.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancelBookingRequest'}
+      responses:
+        '200':
+          description: Cancelled
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Booking'}
+        '404':
+          description: >
+            No booking matches the id **or** the token does not match it. The two are the same
+            answer on purpose: a distinct response would let an anonymous caller enumerate
+            booking ids.
+        '409':
+          description: >
+            The booking can no longer be cancelled online. The body carries `reason`:
+            `accepted` (already approved) or `resolved` (a slot is already `DONE`).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  statusCode: {type: integer}
+                  message: {type: string}
+                  error: {type: string}
+                  reason: {type: string, enum: [accepted, resolved]}
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
@@ -1236,6 +1292,33 @@ components:
               type: array
               items: {type: string}
               description: Identifier of each booking this one conflicts with
+
+    BookingCreated:
+      description: >
+        The create response (issue #194). It is `Booking` plus the one-time cancellation token,
+        which is present only for a public submission — the applicant has no account, so the
+        token is the only thing that can later prove the same person is asking to cancel.
+      allOf:
+        - $ref: '#/components/schemas/Booking'
+        - type: object
+          properties:
+            cancelToken:
+              type: string
+              description: >
+                Base64url of 32 random bytes. Returned **once**, on this response only, and
+                mailed to the applicant as the `#token=` fragment of the cancellation link. No
+                read returns it and the stored value is a SHA-256 hash, so the database never
+                holds the capability itself.
+
+    CancelBookingRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The `cancelToken` from the create response, carried in the body.
 
     ClientSummary:
       type: object

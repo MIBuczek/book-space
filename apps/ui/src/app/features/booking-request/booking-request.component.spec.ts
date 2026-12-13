@@ -1,5 +1,6 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
+import {provideRouter} from '@angular/router';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {IPublicBuilding} from '@models/building.model';
 import {IBookingRequest} from '@models/booking.model';
@@ -32,7 +33,9 @@ const FACILITIES: IPublicBuilding[] = [
   facility('hala-radwanice', 'radwanice', 'Hala Radwanice'),
 ];
 
-const createdBooking = (): object => ({_id: 'b1'});
+const CANCEL_TOKEN = 'T'.repeat(43);
+
+const createdBooking = (): object => ({_id: 'b1', cancelToken: CANCEL_TOKEN});
 
 describe('BookingRequestComponent', () => {
   let httpMock: HttpTestingController;
@@ -41,7 +44,14 @@ describe('BookingRequestComponent', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [BookingRequestComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideTestI18n()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        // A route table that matches the link, so `RouterLink` renders the `href` it would
+        // render in the app — with no routes it omits the attribute entirely.
+        provideRouter([{path: 'cancel-booking/:id', children: []}]),
+        provideTestI18n(),
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -337,6 +347,35 @@ describe('BookingRequestComponent', () => {
     expect(
       element(fixture).querySelector('.bs-alert[data-tone="success"]')?.getAttribute('role')
     ).toBe('status');
+  });
+
+  it('shows the self-cancellation link with the token in the fragment (issue #194)', async () => {
+    const fixture = await render();
+    fillRequired(fixture);
+    addSlot(fixture);
+    setCheckbox(fixture, 'Akceptuję klauzulę informacyjną RODO', true);
+    submit(fixture);
+    bookingRequest().flush(createdBooking());
+    fixture.detectChanges();
+
+    const link = element(fixture).querySelector<HTMLAnchorElement>('a[href^="/cancel-booking"]');
+    expect(link).not.toBeNull();
+    // The fragment, not a query string: it is not sent to the server and not carried in a
+    // `Referer`, which is what keeps the capability out of an access log.
+    expect(link?.getAttribute('href')).toBe(`/cancel-booking/b1#token=${CANCEL_TOKEN}`);
+    expect(element(fixture).textContent).toContain('Zapisz ten link');
+  });
+
+  it('shows no cancellation link when the response carries no token', async () => {
+    const fixture = await render();
+    fillRequired(fixture);
+    addSlot(fixture);
+    setCheckbox(fixture, 'Akceptuję klauzulę informacyjną RODO', true);
+    submit(fixture);
+    bookingRequest().flush({_id: 'b1'});
+    fixture.detectChanges();
+
+    expect(element(fixture).querySelector('a[href^="/cancel-booking"]')).toBeNull();
   });
 
   it('renders the bot-mitigation decoy off-screen and outside the keyboard order (FR-049)', async () => {

@@ -39,6 +39,7 @@ Optional (each unset disables the feature rather than breaking boot):
 | `MAIL_ENDPOINT`, `MAIL_API_KEY`, `MAIL_FROM` | Outbound mail; unset means a visible `502`. |
 | `SISK_CONTACT_EMAIL` | The SISK inbox for notifications. |
 | `PUBLIC_RATE_LIMIT`, `PUBLIC_RATE_LIMIT_WINDOW_MS`, `NOTIFICATION_QUOTA`, `NOTIFICATION_QUOTA_WINDOW_MS` | Abuse protection. |
+| `PUBLIC_APP_URL` | The UI's public origin (`https://<custom domain>`, or the UI app's host name without one). The server builds the applicant's cancellation link from it (issue #194); unset skips that e-mail. |
 
 Rules:
 

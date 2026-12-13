@@ -125,4 +125,18 @@ describe('public endpoint abuse protection over HTTP', () => {
     const response = await post('/bookings', {...bookingBody(), website: 'http://spam.example'});
     expect(response.status).toBe(422);
   });
+
+  it('answers 429 past the per-IP rate limit on the self-cancellation route (issue #194)', async () => {
+    // The cancel route carries no credential either, so it shares the public-write budget:
+    // without the guard, a script could guess ids and tokens at full speed.
+    const statuses: number[] = [];
+    for (let i = 0; i < RATE_LIMIT + 1; i += 1) {
+      statuses.push((await post('/bookings/507f1f77bcf86cd799439011/cancel', {token: 'A'.repeat(43)})).status);
+    }
+
+    // A well-formed token for a booking that does not exist is a 404, so only the last
+    // request is refused — which is what shows the guard is attached and the route reachable.
+    expect(statuses.slice(0, RATE_LIMIT).every((status) => status === 404)).toBe(true);
+    expect(statuses[RATE_LIMIT]).toBe(429);
+  });
 });

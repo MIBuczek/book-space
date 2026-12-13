@@ -20,6 +20,7 @@ describe('NotificationService', () => {
   const bookingModel = {findOne: jest.fn()};
   const buildingModel = {findOne: jest.fn()};
   const loggerMock = {log: jest.fn(), warn: jest.fn(), error: jest.fn(), notificationFailure: jest.fn()};
+  const quotaMock = {assertAllowed: jest.fn()};
 
   const config = new Map<string, string>();
 
@@ -28,6 +29,7 @@ describe('NotificationService', () => {
     buildingModel.findOne.mockReset();
     loggerMock.log.mockReset();
     loggerMock.notificationFailure.mockReset();
+    quotaMock.assertAllowed.mockReset();
     config.clear();
     sent = [];
 
@@ -50,7 +52,7 @@ describe('NotificationService', () => {
             }
           }
         },
-        {provide: OutboundQuotaService, useValue: {assertAllowed: jest.fn()}}
+        {provide: OutboundQuotaService, useValue: quotaMock}
       ]
     }).compile();
 
@@ -167,7 +169,7 @@ describe('NotificationService', () => {
           {provide: getModelToken('Building'), useValue: buildingModel},
           {provide: StructuredLogger, useValue: loggerMock},
           {provide: ConfigService, useValue: {get: (key: string) => config.get(key)}},
-          {provide: OutboundQuotaService, useValue: {assertAllowed: jest.fn()}},
+          {provide: OutboundQuotaService, useValue: quotaMock},
           {provide: MAIL_TRANSPORT, useValue: {send: () => Promise.reject(new Error('provider down'))}}
         ]
       }).compile();
@@ -281,6 +283,33 @@ describe('NotificationService', () => {
       await expect(
         service.sendMessage({person: 'Anna', email: 'anna@example.com', message: 'Pytanie'}, true)
       ).rejects.toBeInstanceOf(BadGatewayException);
+    });
+  });
+
+  describe('notifyBookingReceived (issue #194)', () => {
+    it('mails the cancellation link to the booking applicant', async () => {
+      const link = 'https://example.test/cancel-booking/b1#token=abc';
+
+      await service.notifyBookingReceived(booking, link);
+
+      // The recipient is the booking's own address, never one the caller could name.
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toBe('jan@example.com');
+      expect(sent[0].text).toContain(link);
+      expect(sent[0].subject).toContain('Przyjęliśmy');
+    });
+
+    it('counts the send against the applicant address, before the transport runs', async () => {
+      await service.notifyBookingReceived(booking, 'https://example.test/x');
+
+      expect(quotaMock.assertAllowed).toHaveBeenCalledWith('jan@example.com');
+    });
+
+    it('refuses a booking with no applicant address', async () => {
+      await expect(
+        service.notifyBookingReceived({...booking, personEmail: ''}, 'https://example.test/x')
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(sent).toHaveLength(0);
     });
   });
 });

@@ -20,6 +20,7 @@ import {BookingService} from '../service/booking.service';
 import {BookingDto} from '../models/booking.dto';
 import {ApprovalDto} from '../models/approval.dto';
 import {ArchiveDto} from '../models/archive.dto';
+import {CancelBookingDto} from '../models/cancel-booking.dto';
 import {ConflictsQueryDto} from '../models/conflicts-query.dto';
 import {BookingQueryDto} from '../models/booking-query.dto';
 import {AuthGuard} from '@nestjs/passport';
@@ -139,6 +140,26 @@ export class BookingController {
     @CurrentUser() user: IActingUser | undefined
   ) {
     return this.bookingService.createBooking(newBooking, actingUserId(user), request.isPublic !== false);
+  }
+
+  /**
+   * Cancels the booking the applicant submitted (issue #194, spec.md §9 Q2).
+   *
+   * Public, and the token in the body is the whole credential — the route runs no auth
+   * guard, because an anonymous submitter has no account to authenticate with. `RateLimitGuard`
+   * is the only guard, and it is here for the same reason it is on the two other public
+   * writes: the route can be driven without a session, so a script could otherwise guess ids
+   * and tokens at full speed.
+   *
+   * `200`, not Nest's default `201`: this is a transition on an existing record, not the
+   * creation of a resource. The service answers `404` for an unknown id *and* for a wrong or
+   * missing token, so the response cannot be used to learn which ids exist.
+   */
+  @Post(':_id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RateLimitGuard)
+  cancelBooking(@Param('_id') _id: string, @Body() body: CancelBookingDto) {
+    return this.bookingService.cancelByToken(_id, body.token);
   }
 
   /**

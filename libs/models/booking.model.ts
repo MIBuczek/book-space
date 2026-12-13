@@ -92,4 +92,16 @@ interface IBooking {
   modifiedAt?: Date;
 }
 
-export {CLIENT_TYPES, TClientType, PAYMENTS, TPayment, IPlace, IBookingRequest, IBooking};
+/**
+ * The `POST /bookings` response for a public submission (issue #194).
+ *
+ * The stored booking plus the self-cancellation token, returned **exactly once** — it is not
+ * on `IBooking`, because no read returns it and a type that carried it would invite a screen
+ * to expect it. Holding the token is what lets an anonymous submitter cancel their own
+ * request without an account.
+ */
+interface IBookingCreated extends IBooking {
+  cancelToken?: string;
+}
+
+export {CLIENT_TYPES, TClientType, PAYMENTS, TPayment, IPlace, IBookingRequest, IBooking, IBookingCreated};
