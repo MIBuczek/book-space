@@ -239,6 +239,9 @@ describe('BookingRequestComponent', () => {
     addSlot(fixture);
     expect(fixture.componentInstance.overlapWarning()).not.toBeNull();
     expect(element(fixture).textContent).toContain('konfliktują ze sobą');
+    // A warning is announced and icon-marked, not merely coloured (NFR-006).
+    const warning = element(fixture).querySelector('.bs-alert[data-tone="warning"]');
+    expect(warning?.getAttribute('role')).toBe('alert');
   });
 
   it('removes the last plain slot', async () => {
@@ -330,6 +333,10 @@ describe('BookingRequestComponent', () => {
     request.flush(createdBooking());
     fixture.detectChanges();
     expect(element(fixture).textContent).toContain('Dziękujemy');
+    // A confirmation waits its turn: `status`, not `alert`.
+    expect(
+      element(fixture).querySelector('.bs-alert[data-tone="success"]')?.getAttribute('role')
+    ).toBe('status');
   });
 
   it('renders the bot-mitigation decoy off-screen and outside the keyboard order (FR-049)', async () => {
@@ -365,6 +372,9 @@ describe('BookingRequestComponent', () => {
     );
     fixture.detectChanges();
     expect(element(fixture).textContent).toContain('Sprawdź dane');
+    expect(
+      element(fixture).querySelector('.bs-alert[data-tone="danger"]')?.getAttribute('role')
+    ).toBe('alert');
   });
 
   it('reports a transport failure', async () => {

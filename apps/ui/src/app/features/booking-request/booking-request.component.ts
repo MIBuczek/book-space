@@ -8,6 +8,7 @@ import {TClientType, TPayment} from '@models/booking.model';
 import {BookingRequestsApi} from '../../core/booking-requests.api';
 import {FacilitiesApi} from '../../core/facilities.api';
 import {
+  AlertComponent,
   ButtonComponent,
   CheckboxComponent,
   DatePickerComponent,
@@ -62,6 +63,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
 @Component({
   selector: 'book-space-booking-request',
   imports: [
+    AlertComponent,
     ButtonComponent,
     CheckboxComponent,
     DatePickerComponent,
@@ -74,7 +76,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
       <h1>{{ 'bookingRequest.title' | translate }}</h1>
 
       @if (submitted()) {
-        <p class="bs-request__success" role="status">{{ 'bookingRequest.success' | translate }}</p>
+        <book-space-alert tone="success">{{ 'bookingRequest.success' | translate }}</book-space-alert>
       } @else {
         <form class="bs-card" (submit)="submit($event)" novalidate>
           <fieldset>
@@ -217,9 +219,9 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
               </book-space-button>
             }
             @if (overlapWarning(); as day) {
-              <p class="bs-request__warning" role="alert">
+              <book-space-alert tone="warning">
                 {{ 'bookingRequest.overlapWarning' | translate: {day: formatDay(day)} }}
-              </p>
+              </book-space-alert>
             }
           </fieldset>
 
@@ -271,7 +273,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
           </div>
 
           @if (formError(); as message) {
-            <p class="bs-request__error" role="alert">{{ message }}</p>
+            <book-space-alert tone="danger">{{ message }}</book-space-alert>
           }
 
           <!--
@@ -323,15 +325,6 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         list-style: none;
         margin: 0;
         padding: 0;
-      }
-      .bs-request__warning {
-        color: var(--bs-color-warning);
-      }
-      .bs-request__error {
-        color: var(--bs-color-danger);
-      }
-      .bs-request__success {
-        color: var(--bs-color-success);
       }
       .bs-request__rodo {
         display: flex;

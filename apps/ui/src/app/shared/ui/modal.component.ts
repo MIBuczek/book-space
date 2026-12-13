@@ -39,20 +39,22 @@ let nextModalId = 0;
     `
       .bs-modal {
         border: none;
-        border-radius: 6px;
-        padding: 1.5rem;
+        border-radius: var(--bs-radius-md);
+        padding: var(--bs-space-6);
         max-width: 32rem;
+        box-shadow: var(--bs-elevation-3);
       }
       .bs-modal::backdrop {
-        background: rgba(0, 0, 0, 0.45);
+        background: var(--bs-color-scrim);
       }
       .bs-modal__title {
-        margin-top: 0;
+        margin: 0 0 var(--bs-space-3);
+        font-size: var(--bs-font-size-24);
       }
       .bs-modal__body {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: var(--bs-space-3);
       }
     `,
   ],

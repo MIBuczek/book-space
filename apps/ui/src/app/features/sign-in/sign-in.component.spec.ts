@@ -79,6 +79,8 @@ describe('SignInComponent', () => {
 
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Nieprawidłowy e-mail lub hasło');
+    // The rejection is the shared danger alert: announced, icon-marked, not colour alone.
+    expect(alert?.getAttribute('data-tone')).toBe('danger');
     expect(navigate).not.toHaveBeenCalled();
   });
 

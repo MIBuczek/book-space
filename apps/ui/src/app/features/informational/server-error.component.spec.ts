@@ -28,6 +28,16 @@ describe('ServerErrorComponent', () => {
     expect(render().textContent).toContain('Baza danych jest niedostępna');
   });
 
+  it('presents the failure as a danger alert, so it is announced and not only coloured', () => {
+    TestBed.inject(ErrorStore).reportServerError('Baza danych jest niedostępna');
+    const alert = render().querySelector('book-space-alert .bs-alert');
+
+    expect(alert?.getAttribute('data-tone')).toBe('danger');
+    // The role is what makes the message audible: a red box alone is the NFR-006 defect.
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('falls back to a default message when nothing was recorded', () => {
     expect(render().textContent).toContain('Serwer jest niedostępny.');
   });

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ErrorStore } from '../../core/error.store';
 import { TenantStore } from '../../core/tenant.store';
+import { AlertComponent } from '../../shared/ui';
 
 /**
  * The server-error page (FR-039, issue #44).
@@ -20,11 +21,13 @@ import { TenantStore } from '../../core/tenant.store';
  */
 @Component({
   selector: 'book-space-server-error',
-  imports: [RouterLink, TranslatePipe],
+  imports: [AlertComponent, RouterLink, TranslatePipe],
   template: `
     <main class="bs-server-error">
       <h1>{{ 'serverError.title' | translate }}</h1>
-      <p>{{ errors.serverError() ?? ('serverError.fallback' | translate) }}</p>
+      <book-space-alert tone="danger">
+        {{ errors.serverError() ?? ('serverError.fallback' | translate) }}
+      </book-space-alert>
       <p>{{ 'serverError.prompt' | translate }}</p>
       <p>
         <a [href]="contact.phoneHref">{{ 'common.phonePrefix' | translate }}{{ contact.phone }}</a>
@@ -42,8 +45,14 @@ import { TenantStore } from '../../core/tenant.store';
       .bs-server-error {
         max-width: 630px;
         margin: 14vh auto 0;
-        padding: 0 1.5rem;
+        padding: 0 var(--bs-space-6);
         text-align: center;
+      }
+      /* The alert is the one block that reads as a message rather than a label. */
+      .bs-server-error book-space-alert {
+        display: block;
+        margin: var(--bs-space-4) 0;
+        text-align: left;
       }
     `,
   ],

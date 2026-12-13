@@ -872,6 +872,29 @@ Three things that are easy to get wrong:
   dialog leaves stale state behind. The element is closed, not removed, because `close()` is
   what restores focus to the trigger. A confirmation that demands an answer is
   `role="alertdialog"`.
+- **One alert and one pill, and the tone is an attribute (#217).** `AlertComponent`
+  (`book-space-alert`) is the app's only message surface and `BadgeComponent`
+  (`book-space-badge`) its only status pill; both carry the tone as `data-tone`, so a spec
+  asserts the tone without parsing a class list and a re-colour is one rule. The alert renders
+  an **icon and the text**, because colour alone is the NFR-006 defect — a red border says
+  "error" to a sighted reader and nothing to anyone else. The icon is `aria-hidden` (the text is
+  what is announced) and the role follows the tone: `alert` for `warning`/`danger` (a failure
+  nobody hears is the failure mode worth defaulting away), `status` for `info`/`success` (a
+  confirmation waits its turn). A caller may override `role`, but the default is the one that
+  fails safe. The badge is text-first for the same reason: `bookingStatusTone` only colours the
+  label, and `CANCELED` is `neutral` rather than `danger` — a cancelled slot is a decision, and
+  `danger` is reserved for the approval warning and the conflict counter, where the operator has
+  something to do. Do not hand-roll a `<p role="alert">` with a colour again: the four surfaces
+  that did (sign-in, the booking request's three messages, the bookings notify pair and the
+  server-error page) now share the component.
+- **The modal's action row is global CSS, because projected content belongs to the caller
+  (#217).** `.bs-modal__actions` lives in `styles.scss`. Angular scopes a component's styles to
+  the template that declares the element, and projected content is declared in the *caller's*
+  template, so a rule inside `ModalComponent` never reaches it. Ten call sites already used the
+  class and no rule existed, which is why the buttons stacked in `.bs-modal__body`'s column
+  instead of forming a row — a class with no rule looks exactly like a styled one until you
+  render it. The modal's own chrome (8px radius, 24px padding, `--bs-color-scrim` backdrop) is
+  component-scoped as usual, since that markup is the modal's.
 - **A field's error must be tied to the control, not merely rendered beside it (T048).**
   `InputComponent` and `SelectComponent` both set `aria-invalid` and `aria-describedby` on the
   control and put the message in a `role="alert"` node with the matching id. `SelectComponent`
