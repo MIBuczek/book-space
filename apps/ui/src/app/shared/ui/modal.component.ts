@@ -41,11 +41,19 @@ let nextModalId = 0;
         border: none;
         border-radius: var(--bs-radius-md);
         padding: var(--bs-space-6);
-        max-width: 32rem;
+        /* max-width alone does not shrink a <dialog>: its default width is fit-content,
+           so a long label pushed it past a 360px viewport and the page scrolled instead. */
+        width: min(32rem, calc(100vw - var(--bs-space-8)));
+        max-width: none;
         box-shadow: var(--bs-elevation-3);
       }
       .bs-modal::backdrop {
         background: var(--bs-color-scrim);
+      }
+      @media (max-width: 639px) {
+        .bs-modal {
+          padding: var(--bs-space-4);
+        }
       }
       .bs-modal__title {
         margin: 0 0 var(--bs-space-3);

@@ -191,6 +191,7 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
       }
       .bs-calendar__views {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--bs-space-2);
       }
       .bs-calendar__title {

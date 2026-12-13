@@ -71,6 +71,15 @@ import { visibleAdminTabs } from '../../shell/navigation';
         list-style: none;
         margin: 0 0 -1px;
         padding: 0;
+        /* Six tabs do not fit 360px. They scroll sideways rather than wrapping (a wrapped
+           underline bar reads as two bars) or pushing the page wide, which would give every
+           screen a horizontal scrollbar because of the navigation. */
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+      .bs-admin__tabs a {
+        white-space: nowrap;
       }
       .bs-admin__tabs a {
         display: inline-block;
@@ -95,6 +104,21 @@ import { visibleAdminTabs } from '../../shell/navigation';
       .bs-admin__tabs book-space-button {
         margin-left: auto;
         align-self: center;
+        flex: none;
+      }
+      /* Phone (#219): the sign-out control drops to its own line and the gutter halves, so the
+         content keeps the width the tabs are not using. */
+      @media (max-width: 639px) {
+        .bs-admin {
+          padding: var(--bs-space-4);
+        }
+        .bs-admin__tabs {
+          flex-wrap: wrap;
+          row-gap: var(--bs-space-2);
+        }
+        .bs-admin__tabs book-space-button {
+          margin-left: 0;
+        }
       }
     `,
   ],
