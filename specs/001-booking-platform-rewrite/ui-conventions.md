@@ -440,6 +440,18 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+Icons (#218) are one inline set: **Lucide** (ISC, © Lucide contributors), copied from
+`lucide-static@0.562.0` into `shared/ui/icons.ts` on Lucide's 24×24 viewBox with a 2px round
+stroke. No icon package is a dependency and nothing is fetched at runtime. `book-space-icon`
+renders one `<path>`, sized to `1em` so it follows the text around it; each Lucide `<circle>` is
+written as two arc commands, which keeps the renderer one element and avoids an `innerHTML`
+binding. The mode is decided by `label`: absent means decorative (`aria-hidden`, the adjacent
+text already says it) and present means meaningful (`role="img"` plus `aria-label`). A
+glyph-only control must pass a label — it has no text to name it — and `focusable="false"` keeps
+the SVG out of the tab order in both modes. Emoji are not a control affordance. Row actions keep
+their words ("Edytuj", "Usuń / Odrzuć") because a row of five icon+text buttons is noise, and a
+status is a badge rather than a glyph.
+
 Messages and state (#217) are two shared controls. `book-space-alert` carries a tone
 (`info`/`success`/`warning`/`danger`) and renders an icon plus the projected text; the role
 follows the tone — `alert` for warning and danger, `status` for info and success — so a caller

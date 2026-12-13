@@ -22,6 +22,27 @@ class HostComponent {
   }
 }
 
+describe('PaginationComponent icons', () => {
+  it('marks both chevrons decorative, because the words already name the buttons', async () => {
+    await TestBed.configureTestingModule({ imports: [PaginationComponent], providers: [provideTestI18n()] })
+      .compileComponents();
+    const fixture = TestBed.createComponent(PaginationComponent);
+    fixture.componentRef.setInput('page', 1);
+    fixture.componentRef.setInput('total', 60);
+    fixture.componentRef.setInput('limit', 20);
+    fixture.detectChanges();
+
+    const icons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('book-space-icon svg')
+    );
+    expect(icons).toHaveLength(2);
+    for (const icon of icons) {
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      expect(icon.getAttribute('aria-label')).toBeNull();
+    }
+  });
+});
+
 describe('PaginationComponent', () => {
   const create = async () => {
     await TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideTestI18n()] }).compileComponents();

@@ -5,7 +5,7 @@ import { DEFAULT_TENANT_NAME } from '@models/tenant.model';
 import { AuthService } from '../core/auth.service';
 import { SessionStore } from '../core/session.store';
 import { TenantStore } from '../core/tenant.store';
-import { ButtonComponent } from '../shared/ui';
+import { ButtonComponent, IconComponent } from '../shared/ui';
 import { LanguageSwitchComponent } from './language-switch.component';
 
 /**
@@ -22,7 +22,7 @@ import { LanguageSwitchComponent } from './language-switch.component';
  */
 @Component({
   selector: 'book-space-banner',
-  imports: [RouterLink, ButtonComponent, TranslatePipe, LanguageSwitchComponent],
+  imports: [ButtonComponent, IconComponent, LanguageSwitchComponent, RouterLink, TranslatePipe],
   template: `
     <header class="bs-banner">
       <button
@@ -42,6 +42,7 @@ import { LanguageSwitchComponent } from './language-switch.component';
         @if (session.isAuthenticated()) {
           <span class="bs-banner__user">{{ session.user()?.email }}</span>
           <book-space-button variant="secondary" (pressed)="signOut()">
+          <book-space-icon name="log-out" />
             {{ 'nav.signOut' | translate }}
           </book-space-button>
         } @else {

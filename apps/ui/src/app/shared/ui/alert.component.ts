@@ -1,14 +1,16 @@
 import { Component, computed, input } from '@angular/core';
+import { IconComponent } from './icon.component';
+import { IconName } from './icons';
 
 /** An alert's tones. `danger` is the error tone; the name matches the colour token. */
 export type AlertTone = 'info' | 'success' | 'warning' | 'danger';
 
-/** One path per tone, drawn on a 20×20 viewBox and filled with `currentColor`. */
-const ICONS: Record<AlertTone, string> = {
-  info: 'M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 3.4a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zM8.8 9h2.4v6H8.8z',
-  success: 'M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1.3 11.3L5.5 10l1.3-1.3 1.9 1.9 4.5-4.5L14.5 7.4z',
-  warning: 'M10 2 1 18h18zM9 7h2v6H9zm0 7h2v2H9z',
-  danger: 'M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM7.4 6 10 8.6 12.6 6 14 7.4 11.4 10 14 12.6 12.6 14 10 11.4 7.4 14 6 12.6 8.6 10 6 7.4z',
+/** The icon each tone carries, from the shared set. */
+const TONE_ICONS: Record<AlertTone, IconName> = {
+  info: 'circle-info',
+  success: 'circle-check',
+  warning: 'triangle-alert',
+  danger: 'circle-x',
 };
 
 /**
@@ -23,11 +25,10 @@ const ICONS: Record<AlertTone, string> = {
  */
 @Component({
   selector: 'book-space-alert',
+  imports: [IconComponent],
   template: `
     <div class="bs-alert" [attr.data-tone]="tone()" [attr.role]="resolvedRole()">
-      <svg class="bs-alert__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-        <path [attr.d]="iconPath()" fill="currentColor" />
-      </svg>
+      <book-space-icon class="bs-alert__icon" [name]="iconName()" />
       <div class="bs-alert__text"><ng-content /></div>
     </div>
   `,
@@ -43,8 +44,7 @@ const ICONS: Record<AlertTone, string> = {
       }
       .bs-alert__icon {
         flex: none;
-        width: var(--bs-font-size-20);
-        height: var(--bs-font-size-20);
+        font-size: var(--bs-font-size-20);
         margin-top: 0.1em;
       }
       .bs-alert__text {
@@ -78,7 +78,7 @@ export class AlertComponent {
   /** Overrides the role the tone implies; leave it unset to follow the tone. */
   readonly role = input<'alert' | 'status' | undefined>(undefined);
 
-  readonly iconPath = computed(() => ICONS[this.tone()]);
+  readonly iconName = computed(() => TONE_ICONS[this.tone()]);
 
   readonly resolvedRole = computed(
     () => this.role() ?? (this.tone() === 'info' || this.tone() === 'success' ? 'status' : 'alert')
