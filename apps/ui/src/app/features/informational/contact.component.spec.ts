@@ -25,6 +25,16 @@ describe('ContactComponent', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
+  it('renders each column as a card, sharing the one surface class', () => {
+    const el = render();
+    const cards = el.querySelectorAll('.bs-card.bs-contact__column');
+
+    expect(cards.length).toBe(3);
+    // The card is the surface: the column carries no padding of its own, or the two would
+    // stack and the blocks would drift apart from the calendar's.
+    expect(el.querySelectorAll('.bs-contact__column').length).toBe(3);
+  });
+
   it('shows the registered office', () => {
     const text = render().textContent ?? '';
     expect(text).toContain(REGISTERED_OFFICE['name']);

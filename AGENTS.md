@@ -983,6 +983,23 @@ Three things that are easy to get wrong:
   do not overflow a phone, and the status is muted and one step down in type. It is a landmark
   rather than a `div` because a screen reader's landmark list is how a keyboard user jumps back to
   the pager after reading a long table.
+- **`.bs-card` in `styles.scss` is the only panel surface (#215).** White, 8px radius, a
+  `--bs-color-gray-200` border, `--bs-elevation-1` and a 16/24 padding. It is a global class
+  rather than a `CardComponent` because the four consumers — the calendar body and its details
+  panel, the booking form, the three contact blocks, the printable report — already own their
+  element and their heading; a wrapper component would have added a node to four templates to
+  carry one rule. A feature that needs the surface adds `bs-card` to its own element and keeps
+  only its layout (`flex`, `max-width`) in its own styles: `.bs-contact__column` carries the flex
+  sizing and *no* padding, because two paddings stack and the block drifts away from the others.
+- **The card's shadow is dropped in print, and that is not cosmetic.** `.bs-printable` also
+  carries `bs-card` for the screen; the `@media print` block zeroes the shadow and the border
+  because a box-shadow prints as a grey smear on most printers. The report is a document, not a
+  card — the screen and the paper disagree on purpose.
+- **The booking form's fieldsets are sections inside the card, so their border is removed.** A
+  `fieldset` draws its own 1px border and insets the `legend` into it, which with a card around
+  it reads as a box inside a box with a title cutting the inner line (visible before #215). The
+  component sets `border: none; padding: 0` and gives the `legend` the 20px semibold step, so the
+  section heading comes from the type scale rather than from the browser's fieldset chrome.
 - **A `ResourceRef` has `status()`/`isLoading()`, not `isError()`.** `isError` is a private
   field on `BaseWritableResource`, so `bookingsResource.isError()` compiles in a spec but fails
   `nx build` with TS2551 (`Property 'isError' does not exist`). Read the error state as

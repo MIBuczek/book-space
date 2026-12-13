@@ -129,6 +129,17 @@ textarea {
   gap: var(--bs-space-1);
 }
 
+/* Card / panel (#215): one surface for the calendar, the booking form, the contact blocks and
+   the printable report. The padding is the 16/24 pair the design calls for — 16 vertically so a
+   stack of cards stays compact, 24 horizontally so text does not touch the border. */
+.bs-card {
+  background: var(--bs-color-surface);
+  border: 1px solid var(--bs-color-gray-200);
+  border-radius: var(--bs-radius-md);
+  box-shadow: var(--bs-elevation-1);
+  padding: var(--bs-space-4) var(--bs-space-6);
+}
+
 .bs-field__label {
   display: flex;
   flex-direction: column;
@@ -217,5 +228,8 @@ textarea {
     inset: 0 auto auto 0;
     width: 100%;
     padding: 15mm;
+    border: none;
+    /* A shadow prints as a grey smear on most printers; the report is a document, not a card. */
+    box-shadow: none;
   }
 }

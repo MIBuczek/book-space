@@ -104,7 +104,7 @@ const thisMonth = (): Date => {
       } @else if (summaryResource.status() === 'error') {
         <p role="alert">{{ 'summary.loadError' | translate }}</p>
       } @else if (summary(); as current) {
-        <section class="bs-printable" [attr.aria-label]="'summary.reportAria' | translate">
+        <section class="bs-card bs-printable" [attr.aria-label]="'summary.reportAria' | translate">
           <h2>{{ 'summary.reportTitle' | translate }}</h2>
           <p>{{ periodText() }}</p>
 

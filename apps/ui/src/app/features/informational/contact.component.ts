@@ -35,7 +35,7 @@ interface IContactBlock {
   imports: [TranslatePipe],
   template: `
     <main class="bs-contact">
-      <section class="bs-contact__column">
+      <section class="bs-card bs-contact__column">
         <h2>{{ 'contact.registeredOfficeHeading' | translate }}</h2>
         <p class="bs-contact__strong">{{ office().name }}</p>
         <p>{{ office().address }}</p>
@@ -47,7 +47,7 @@ interface IContactBlock {
         </p>
       </section>
 
-      <section class="bs-contact__column">
+      <section class="bs-card bs-contact__column">
         <h2>{{ 'contact.officeHeading' | translate }}</h2>
         <p>{{ contact().address }}</p>
         <p>
@@ -65,7 +65,7 @@ interface IContactBlock {
         }
       </section>
 
-      <section class="bs-contact__column">
+      <section class="bs-card bs-contact__column">
         <h2>{{ 'contact.bookingHeading' | translate }}</h2>
         <p class="bs-contact__strong">{{ booking().name }}</p>
         <p class="bs-contact__small">{{ booking().role }}</p>
@@ -85,20 +85,21 @@ interface IContactBlock {
         flex-wrap: wrap;
         align-items: flex-start;
         justify-content: space-evenly;
+        gap: var(--bs-space-6);
         max-width: 1470px;
         margin: 5vh auto 0;
-        padding: 0 1.5rem;
+        padding: 0 var(--bs-space-6);
       }
+      /* The card supplies the padding; the column only carries its share of the row. */
       .bs-contact__column {
         flex: 1 1 260px;
         max-width: 420px;
-        padding: 2rem 1.5rem;
       }
       .bs-contact__strong {
-        font-weight: 700;
+        font-weight: var(--bs-font-weight-bold);
       }
       .bs-contact__small {
-        font-size: 0.875rem;
+        font-size: var(--bs-font-size-14);
       }
       @media (max-width: 890px) {
         .bs-contact {

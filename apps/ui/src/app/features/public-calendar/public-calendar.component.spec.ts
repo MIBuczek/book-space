@@ -111,6 +111,19 @@ describe('PublicCalendarComponent', () => {
       .find((button) => button.textContent?.includes(label))
       ?.querySelector('button');
 
+  it('renders the calendar body as a card, including its loading state', async () => {
+    const fixture = await render();
+    const body = fixture.nativeElement.querySelector('.bs-card.bs-calendar__body') as HTMLElement;
+
+    expect(body).not.toBeNull();
+    // The status line is inside the surface, so a loading calendar is a card with a message
+    // rather than a message floating above where the card will be.
+    expect(body.querySelector('[role="status"]')).not.toBeNull();
+
+    // Drain the pending read so the shared `httpMock.verify()` in afterEach sees a clean slate.
+    bookingsRequest().flush(page([]));
+  });
+
   it('loads the facilities and requests the week of the first facility', async () => {
     const fixture = await render();
     const request = bookingsRequest();
@@ -131,6 +144,11 @@ describe('PublicCalendarComponent', () => {
     const fixture = await render();
     bookingsRequest().flush(page([booking()]));
     await settle(fixture);
+
+    // The grid is inside the card, so the surface is behind the events rather than a border
+    // drawn around a transparent block.
+    const body = fixture.nativeElement.querySelector('.bs-card.bs-calendar__body') as HTMLElement;
+    expect(body.querySelector('.bs-calendar__grid')).not.toBeNull();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Klub Pływacki');

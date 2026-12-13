@@ -440,6 +440,12 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+`.bs-card` (in `styles.scss`) is the one panel surface (#215) — white, 8px radius, a gray-200
+border, `--bs-elevation-1`, 16/24 padding — used by the calendar body and details, the booking
+form, the three contact blocks and the printable report. A feature adds the class and keeps only
+its layout; it never re-declares the surface. The print stylesheet drops the shadow and the
+border on `.bs-printable`.
+
 `TableComponent` renders `.bs-table__scroll > table` with a `min-width` floor (#214), so a
 narrow screen scrolls the table instead of squeezing it; the header is the muted surface, rows
 hover on the lighter grey, and the empty state is a `bs-table__empty` row. `PaginationComponent`
