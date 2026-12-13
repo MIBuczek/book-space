@@ -1,5 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { formatFacilityDate, instantFromLegacyLocal } from '@booking/date-time';
+import { fieldDescribedBy } from './field';
 
 let nextMonthPickerId = 0;
 
@@ -14,41 +15,52 @@ let nextMonthPickerId = 0;
  * `YYYY-MM` is a *civil* month in `Europe/Warsaw`, so the first day of it is turned into an
  * instant with the shared `instantFromLegacyLocal` helper rather than `new Date(value)`, which
  * would read it in the browser's zone and shift the month for a user abroad (R4).
+ *
+ * The field chrome is the kit's, so the required marker and the error association cannot drift
+ * from the other controls.
  */
 @Component({
   selector: 'book-space-month-picker',
   template: `
-    <label class="bs-field">
-      <span class="bs-field__label">{{ label() }}</span>
-      <input
-        [id]="id"
-        type="month"
-        [value]="displayValue()"
-        [disabled]="disabled()"
-        (change)="handleChange($event)"
-      />
-    </label>
+    <div class="bs-field">
+      <label class="bs-field__label">
+        <span class="bs-field__label-text">
+          {{ label() }}
+          @if (required()) {
+            <span class="bs-field__required" aria-hidden="true">*</span>
+          }
+        </span>
+        <input
+          [id]="id"
+          type="month"
+          [value]="displayValue()"
+          [attr.aria-required]="required() ? 'true' : null"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          [attr.aria-describedby]="describedBy()"
+          [disabled]="disabled()"
+          (change)="handleChange($event)"
+        />
+      </label>
+      @if (hint() !== '') {
+        <span class="bs-field__hint" [id]="id + '-hint'">{{ hint() }}</span>
+      }
+      @if (error()) {
+        <span class="bs-field__error" [id]="id + '-error'" role="alert">{{ error() }}</span>
+      }
+    </div>
   `,
-  styles: [
-    `
-      .bs-field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-      .bs-field__label {
-        font-weight: 600;
-      }
-    `,
-  ],
 })
 export class MonthPickerComponent {
   readonly label = input.required<string>();
   readonly value = input<Date | null>(null);
+  readonly hint = input('');
+  readonly error = input<string | null>(null);
+  readonly required = input(false);
   readonly disabled = input(false);
   readonly valueChange = output<Date>();
 
   readonly id = `bs-month-${nextMonthPickerId++}`;
+  readonly describedBy = computed(() => fieldDescribedBy(this.id, this.hint(), this.error()));
 
   /** The control's value: `YYYY-MM` in the facility's calendar, or empty when unset. */
   displayValue(): string {

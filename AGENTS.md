@@ -302,14 +302,17 @@ switching the project to npm or pnpm: `yarn.lock` v1 is not readable by them, an
   or use `fixture.componentRef.setInput(...)`. `ModalComponent`'s spec hit exactly this: the
   open/close `effect` looked broken and was not. The same trap is why `test-setup.ts` calls
   `setupZonelessTestEnv()`, not `setupZoneTestEnv()`.
-- **A spec of a kit control should drive it with `componentRef.setInput`, not through a host.**
-  The button spec's first version wrapped the component in a host whose template was
-  `[iconOnly]="iconOnly"` with a plain field, then set the field and called `detectChanges()`;
-  the input never changed, so the icon-only assertion failed while the component was correct —
-  the bullet above with the roles reversed (there the *child's* input was the problem, here the
-  host's binding into it). `TestBed.createComponent(ButtonComponent)` plus
-  `fixture.componentRef.setInput('variant', …)` is both shorter and immune to it, and a `pressed`
-  emission is observed by subscribing to the output rather than accumulating it on a host field.
+- **A host field mutated *after* the first `detectChanges()` never reaches the child's signal
+  input, so a kit spec mutates before rendering or uses `setInput`.** The button spec's first
+  version rendered in its `create()` helper, then set `iconOnly` and called `detectChanges()`
+  again; the class never appeared and the assertion failed while the component was correct. The
+  host's view is not dirty (nothing wrote a signal), so `detectChanges()` re-runs the child but
+  the binding was never re-evaluated. The older kit specs survive because their `create()`
+  deliberately does *not* render — the field is set before the first pass, which does propagate.
+  Both shapes are fine; mixing them is the trap. `TestBed.createComponent(ButtonComponent)` plus
+  `fixture.componentRef.setInput('variant', …)` sidesteps it entirely, which is why the button
+  spec now drives the control directly and subscribes to `pressed` rather than accumulating on a
+  host field.
 - **A jsdom click does not honour `disabled`, so a "does not emit" assertion cannot be made.**
   The button spec asserts the `disabled` attribute; the platform suppressing the activation is
   the browser's job and jsdom dispatches the event anyway. An assertion that the output did not
@@ -927,6 +930,31 @@ Three things that are easy to get wrong:
   screen brings icons. The cookie notice's accept button was the last ad-hoc one (its own
   `#2f6f3e`/`#fff`, its own radius): it is `variant="accent"` now, and the panel around it reads
   tokens instead of hexes.
+- **The kit's form field is one set of rules in `styles.scss`, and the label wraps its control
+  (#213).** `.bs-field`, `.bs-field__label`, `__hint`, `__error` and `__required` live in the
+  global stylesheet, not in five view-scoped copies: the border colour, the focus border and the
+  `[aria-invalid='true']` border are one decision each, and five copies is how a control ends up
+  looking like a different product on one screen. The control is *inside* its `<label>` rather
+  than named by `for`/`id` on purpose — every feature spec resolves a field with
+  `label.querySelector('input')` (`control(fixture, label)` in the clients, users, bookings and
+  facilities specs), so an explicit association turns those helpers into `null` and fails a dozen
+  unrelated tests. The hint and the error sit *outside* the label for the opposite reason: inside
+  it they join the field's accessible name, and a reader hears "E-mail Required" as the name.
+- **`fieldDescribedBy` is the one place the hint and error ids are joined.** Five controls
+  compose `aria-describedby`; a control that built it by hand would drop one of the two the first
+  time a field had both. It returns `null` rather than `''` when there is neither, so the
+  attribute is absent rather than pointing at nothing.
+- **`required` is a visual marker *and* an `aria-required`, and the asterisk is `aria-hidden`.**
+  A red `*` alone is a convention a screen reader cannot see; `aria-required` alone is a fact a
+  sighted user cannot see. The kit emits both.
+- **The checkbox's wrapper is `bs-checkbox-field`, not `bs-field`.** The shared `.bs-field input`
+  rule gives a text field's border, full width and padding, which on a 16px checkbox is a box the
+  size of the row. The checkbox reuses `.bs-field__hint`/`__error`/`__required` but not the field
+  layout, and its own scoped styles carry the row.
+- **A kit control's `styles` array can go away entirely, and that is the point of the move.**
+  `InputComponent` and `SelectComponent` had byte-identical 12-line style blocks before #213; the
+  global rules replaced both. When adding a control, style the shared classes instead of copying
+  a block into the new component.
 - **A `ResourceRef` has `status()`/`isLoading()`, not `isError()`.** `isError` is a private
   field on `BaseWritableResource`, so `bookingsResource.isError()` compiles in a spec but fails
   `nx build` with TS2551 (`Property 'isError' does not exist`). Read the error state as

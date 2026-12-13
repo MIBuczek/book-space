@@ -8,12 +8,18 @@ import { MonthPickerComponent } from './month-picker.component';
   template: `<book-space-month-picker
     label="Od miesiąca"
     [value]="value"
+    [hint]="hint"
+    [error]="error"
+    [required]="required"
     [disabled]="disabled"
     (valueChange)="onChange($event)"
   />`,
 })
 class HostComponent {
   value: Date | null = null;
+  hint = '';
+  error: string | null = null;
+  required = false;
   disabled = false;
   changed: Date | null = null;
   onChange(value: Date): void {
@@ -69,6 +75,20 @@ describe('MonthPickerComponent', () => {
     input.dispatchEvent(new Event('change'));
 
     expect(fixture.componentInstance.changed).toBeNull();
+  });
+
+  it('carries the field chrome: required marker, hint and error', async () => {
+    const fixture = await create();
+    fixture.componentInstance.hint = 'Zakres miesięczny.';
+    fixture.componentInstance.error = 'Wybierz miesiąc';
+    fixture.componentInstance.required = true;
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+
+    expect(input.getAttribute('aria-required')).toBe('true');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe(`${input.id}-hint ${input.id}-error`);
+    expect(fixture.nativeElement.querySelector('.bs-field__required')).not.toBeNull();
   });
 
   it('disables the control when asked, for the from-the-beginning option', async () => {

@@ -110,6 +110,86 @@ textarea {
 }
 
 /*
+ * The kit's form field (#213).
+ *
+ * `InputComponent`, `SelectComponent`, the date and month pickers and the feature-level
+ * `<textarea>`s all render `.bs-field`, and the rules live here rather than in a view-scoped copy
+ * per component: the border, the focus colour and the invalid border are one decision each, and
+ * five copies is how they drift apart. A feature component that scopes its own `.bs-field` rule
+ * still wins for that screen — encapsulation adds an attribute selector — so this is the base
+ * every field starts from rather than a rule that overrides a screen.
+ *
+ * The border is `--bs-color-border-strong` (#8C8C8C): `--bs-color-border` is the table rule and
+ * hairline colour, too faint for a control a user has to find. Focus recolours the border *and*
+ * the global `:focus-visible` ring draws, so the state survives a theme whose ring is subtle.
+ */
+.bs-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bs-space-1);
+}
+
+.bs-field__label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bs-space-1);
+  font-weight: var(--bs-font-weight-medium);
+  color: var(--bs-color-text);
+}
+
+.bs-field__required {
+  margin-left: 0.125rem;
+  color: var(--bs-color-danger);
+}
+
+.bs-field input,
+.bs-field select,
+.bs-field textarea {
+  width: 100%;
+  padding: var(--bs-space-2) var(--bs-space-3);
+  color: var(--bs-color-text);
+  background: var(--bs-color-surface);
+  border: 1px solid var(--bs-color-border-strong);
+  border-radius: var(--bs-radius-sm);
+}
+
+.bs-field textarea {
+  resize: vertical;
+}
+
+.bs-field input:focus,
+.bs-field select:focus,
+.bs-field textarea:focus {
+  border-color: var(--bs-color-focus);
+}
+
+.bs-field input[aria-invalid='true'],
+.bs-field select[aria-invalid='true'],
+.bs-field textarea[aria-invalid='true'] {
+  border-color: var(--bs-color-danger);
+}
+
+.bs-field input:disabled,
+.bs-field select:disabled,
+.bs-field textarea:disabled,
+.bs-field input[readonly],
+.bs-field textarea[readonly] {
+  color: var(--bs-color-text-muted);
+  background: var(--bs-color-surface-muted);
+  cursor: not-allowed;
+}
+
+.bs-field__hint {
+  font-size: var(--bs-font-size-14);
+  color: var(--bs-color-text-muted);
+}
+
+.bs-field__error {
+  font-size: var(--bs-font-size-14);
+  color: var(--bs-color-danger);
+}
+
+/*
  * The printable report (FR-030).
  *
  * The Summary tab marks its report element `bs-printable` and calls `window.print()`; this
