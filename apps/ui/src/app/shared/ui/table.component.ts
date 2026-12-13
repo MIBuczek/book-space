@@ -21,64 +21,89 @@ interface ITableColumn {
  *
  * `track` is the caller-supplied identity key, because a table with no stable row identity
  * re-creates every row on each render.
+ *
+ * The table sits in a scrolling wrapper and carries a `min-width` floor (#214): below it the
+ * wrapper scrolls rather than squeezing every column to one word per line, so a 360px screen gets
+ * a horizontal scroll and readable cells instead of clipped ones. The floor is a layout decision,
+ * not a colour, which is why it is a literal rather than a token.
  */
 @Component({
   selector: 'book-space-table',
   imports: [NgTemplateOutlet],
   template: `
-    <table class="bs-table">
-      <caption class="bs-table__caption">{{ caption() }}</caption>
-      <thead>
-        <tr>
-          @for (column of columns(); track column.key) {
-            <th scope="col">{{ column.label }}</th>
-          }
-          @if (rowActions()) {
-            <th scope="col">{{ resolvedActionsLabel() }}</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of rows(); track rowKey(row)) {
+    <div class="bs-table__scroll">
+      <table class="bs-table">
+        <caption class="bs-table__caption">{{ caption() }}</caption>
+        <thead>
           <tr>
             @for (column of columns(); track column.key) {
-              <td>{{ cell(row, column.key) }}</td>
+              <th scope="col">{{ column.label }}</th>
             }
-            @if (rowActions(); as actions) {
-              <td>
-                <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{$implicit: row}" />
-              </td>
+            @if (rowActions()) {
+              <th scope="col">{{ resolvedActionsLabel() }}</th>
             }
           </tr>
-          @if (expandAll()) {
-            @if (rowDetails(); as details) {
-              <tr class="bs-table__details">
-                <td [attr.colspan]="columnCount()">
-                  <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{$implicit: row}" />
+        </thead>
+        <tbody>
+          @for (row of rows(); track rowKey(row)) {
+            <tr>
+              @for (column of columns(); track column.key) {
+                <td>{{ cell(row, column.key) }}</td>
+              }
+              @if (rowActions(); as actions) {
+                <td>
+                  <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{$implicit: row}" />
                 </td>
-              </tr>
+              }
+            </tr>
+            @if (expandAll()) {
+              @if (rowDetails(); as details) {
+                <tr class="bs-table__details">
+                  <td [attr.colspan]="columnCount()">
+                    <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{$implicit: row}" />
+                  </td>
+                </tr>
+              }
             }
+          } @empty {
+            <tr class="bs-table__empty">
+              <td [attr.colspan]="columnCount()">{{ resolvedEmptyMessage() }}</td>
+            </tr>
           }
-        } @empty {
-          <tr>
-            <td [attr.colspan]="columnCount()">{{ resolvedEmptyMessage() }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </div>
   `,
   styles: [
     `
+      .bs-table__scroll {
+        width: 100%;
+        overflow-x: auto;
+      }
       .bs-table {
         width: 100%;
+        min-width: 32rem;
         border-collapse: collapse;
+        font-size: var(--bs-font-size-14);
       }
       .bs-table th,
       .bs-table td {
         border-bottom: 1px solid var(--bs-color-border);
-        padding: var(--bs-space-2);
+        padding: var(--bs-space-2) var(--bs-space-3);
         text-align: left;
         vertical-align: top;
+      }
+      .bs-table thead th {
+        background: var(--bs-color-surface-muted);
+        font-weight: var(--bs-font-weight-semibold);
+        white-space: nowrap;
+      }
+      .bs-table tbody tr:hover td {
+        background: var(--bs-color-gray-50);
+      }
+      .bs-table tbody tr.bs-table__details:hover td,
+      .bs-table tbody tr.bs-table__empty:hover td {
+        background: var(--bs-color-surface-muted);
       }
       .bs-table__caption {
         text-align: left;
@@ -87,6 +112,11 @@ interface ITableColumn {
       }
       .bs-table__details td {
         background: var(--bs-color-surface-muted);
+      }
+      .bs-table__empty td {
+        padding: var(--bs-space-6);
+        text-align: center;
+        color: var(--bs-color-text-muted);
       }
     `,
   ],

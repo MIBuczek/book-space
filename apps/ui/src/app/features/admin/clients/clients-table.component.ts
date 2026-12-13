@@ -235,7 +235,7 @@ import type {IClientFormValue, TClientFieldErrors} from './clients-table';
         margin-bottom: 1rem;
       }
       .bs-clients__error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
     `,
   ],

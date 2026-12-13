@@ -31,6 +31,15 @@ describe('PaginationComponent', () => {
   const buttons = (fixture: {nativeElement: HTMLElement}) =>
     Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
 
+  it('is a labelled navigation landmark around the two controls', async () => {
+    const fixture = await create();
+    fixture.detectChanges();
+    const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
+
+    expect(nav.getAttribute('aria-label')).toBe('Paginacja');
+    expect(nav.querySelectorAll('button').length).toBe(2);
+  });
+
   it('derives the page count from the total and the limit', async () => {
     const fixture = await create();
     fixture.detectChanges();

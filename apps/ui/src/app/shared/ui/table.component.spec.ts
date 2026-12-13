@@ -98,6 +98,25 @@ describe('TableComponent', () => {
     expect(cell.getAttribute('colspan')).toBe('3');
   });
 
+  it('wraps the table in a scrolling container so a narrow screen scrolls, not clips', async () => {
+    const fixture = await create();
+    fixture.detectChanges();
+    const wrapper = fixture.nativeElement.querySelector('.bs-table__scroll') as HTMLElement;
+
+    expect(wrapper).not.toBeNull();
+    expect(wrapper.querySelector('table')).not.toBeNull();
+    // The table keeps its own scroll container; the caption scrolls with it.
+    expect(wrapper.querySelector('caption')).not.toBeNull();
+  });
+
+  it('marks the empty row so it can be styled as an empty state', async () => {
+    const fixture = await create();
+    fixture.componentInstance.rows = [];
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('tr.bs-table__empty')).not.toBeNull();
+  });
+
   it('renders an action cell per row and emits the clicked row', async () => {
     const fixture = await create();
     fixture.detectChanges();
