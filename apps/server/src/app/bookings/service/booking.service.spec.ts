@@ -1,9 +1,13 @@
 import {Test, TestingModule} from '@nestjs/testing';
+import {HttpException} from '@nestjs/common';
 import {StructuredLogger} from '../../logging/structured-logger';
 import {getModelToken} from '@nestjs/mongoose';
 import {JwtService} from '@nestjs/jwt';
+import {ConfigService} from '@nestjs/config';
 import {BookingService} from './booking.service';
 import * as bookingList from '../list/booking-list';
+import {hashCancelToken} from '../cancel/cancel-token';
+import {NotificationService} from '../../notification/service/notification.service';
 
 describe('BookingService', () => {
   let service: BookingService;
@@ -28,15 +32,26 @@ describe('BookingService', () => {
   const buildingModelMock = {findOne: jest.fn()};
   const loggerMock = {log: jest.fn(), warn: jest.fn(), error: jest.fn()};
 
+  // The receipt mail (issue #194) is sent by the create path. `PUBLIC_APP_URL` is unset by
+  // default, which is the "no link to build" deployment; the cases that need a link set it.
+  const configMock = {get: jest.fn()};
+  const notificationsMock = {notifyBookingReceived: jest.fn()};
+
   beforeEach(async () => {
     buildingModelMock.findOne.mockReset();
+    configMock.get.mockReset();
+    configMock.get.mockReturnValue(undefined);
+    notificationsMock.notifyBookingReceived.mockReset();
+    notificationsMock.notifyBookingReceived.mockResolvedValue({status: 'sent'});
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BookingService,
         {provide: getModelToken('Booking'), useValue: modelMock},
         {provide: getModelToken('Building'), useValue: buildingModelMock},
         {provide: StructuredLogger, useValue: loggerMock},
-        {provide: JwtService, useValue: {sign: jest.fn(), verify: jest.fn()}}
+        {provide: JwtService, useValue: {sign: jest.fn(), verify: jest.fn()}},
+        {provide: ConfigService, useValue: configMock},
+        {provide: NotificationService, useValue: notificationsMock}
       ]
     }).compile();
 
@@ -45,6 +60,59 @@ describe('BookingService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('cancelByToken', () => {
+    it('cancels the booking when the token matches', async () => {
+      const token = 'T'.repeat(43);
+      const booking = {
+        _id: 'b1',
+        accepted: false,
+        cancelTokenHash: hashCancelToken(token),
+        bookedTimes: [{status: 'INITIAL', toObject: () => ({status: 'INITIAL'})}],
+      };
+      modelMock.findOne.mockReturnValue({select: () => Promise.resolve(booking)});
+      modelMock.findOneAndUpdate.mockResolvedValue({_id: 'b1'});
+
+      await service.cancelByToken('b1', token);
+
+      expect(modelMock.findOneAndUpdate).toHaveBeenCalledWith(
+        {_id: 'b1'},
+        expect.objectContaining({bookedTimes: [expect.objectContaining({status: 'CANCELED'})]}),
+        {new: true}
+      );
+    });
+
+    it('cancels a legacy booking that carries no slots', async () => {
+      // `bookedTimes` is required today, but a document written before that was true (or by a
+      // script) has none, and refusing it would leave the applicant with a link that never
+      // works. The guard writes an empty list rather than throwing on `undefined.map`.
+      modelMock.findOne.mockReturnValue({
+        select: () =>
+          Promise.resolve({_id: 'b1', accepted: false, cancelTokenHash: hashCancelToken('T'), bookedTimes: undefined}),
+      });
+      modelMock.findOneAndUpdate.mockResolvedValue({_id: 'b1'});
+
+      await service.cancelByToken('b1', 'T');
+
+      expect(modelMock.findOneAndUpdate).toHaveBeenCalledWith(
+        {_id: 'b1'},
+        expect.objectContaining({bookedTimes: []}),
+        {new: true}
+      );
+    });
+
+    it('maps a driver failure onto an HTTP exception', async () => {
+      // The read itself failing is not a refusal: it is a 5xx, and the caller must not be told
+      // their token was wrong.
+      modelMock.findOne.mockReturnValue({select: () => Promise.reject(new Error('boom'))});
+
+      await expect(service.cancelByToken('b1', 'T')).rejects.toBeInstanceOf(HttpException);
+      expect(loggerMock.error).toHaveBeenCalledWith('booking.cancel.failed', {
+        bookingId: 'b1',
+        error: 'boom',
+      });
+    });
   });
 
   describe('createBooking', () => {
@@ -84,6 +152,70 @@ describe('BookingService', () => {
       expect(modelMock.create).toHaveBeenCalledWith(
         expect.objectContaining({rodoAcknowledgement: true, accepted: false})
       );
+    });
+
+    it('mails the applicant the cancellation link the response also carries (issue #194)', async () => {
+      configMock.get.mockImplementation((key: string) =>
+        key === 'PUBLIC_APP_URL' ? 'https://example.test/' : undefined
+      );
+
+      const created = (await service.createBooking(
+        {nick: 'Rezerwacja', rodoAcknowledgement: true, personEmail: 'jan@example.com'} as never,
+        undefined,
+        true
+      )) as {cancelToken?: string};
+
+      // The token in the mail and the token in the response are the same value: two different
+      // ones would mean the mailed link cancels nothing.
+      const [booking, link] = notificationsMock.notifyBookingReceived.mock.calls[0] as [
+        Record<string, unknown>,
+        string
+      ];
+      expect(booking).toEqual(expect.objectContaining({_id: 'b1'}));
+      // The trailing slash of the configured origin is not doubled.
+      expect(link).toBe(`https://example.test/cancel-booking/b1#token=${created.cancelToken}`);
+    });
+
+    it('still returns the token when no public origin is configured', async () => {
+      // The confirmation page works from the response alone, so a deployment that has not set
+      // `PUBLIC_APP_URL` keeps the feature and only loses the e-mail.
+      const created = (await service.createBooking(
+        {nick: 'Rezerwacja', rodoAcknowledgement: true} as never,
+        undefined,
+        true
+      )) as {cancelToken?: string};
+
+      expect(created.cancelToken).toEqual(expect.any(String));
+      expect(notificationsMock.notifyBookingReceived).not.toHaveBeenCalled();
+      expect(loggerMock.warn).toHaveBeenCalledWith('booking.cancel_link.skipped', {
+        reason: 'no_public_app_url',
+      });
+    });
+
+    it('keeps the booking when the receipt cannot be mailed', async () => {
+      // A mail failure must not fail the create: the record and the token are already stored,
+      // and an error would invite the applicant to resubmit into a duplicate.
+      configMock.get.mockReturnValue('https://example.test');
+      notificationsMock.notifyBookingReceived.mockRejectedValue(new Error('smtp down'));
+
+      const created = (await service.createBooking(
+        {nick: 'Rezerwacja', rodoAcknowledgement: true} as never,
+        undefined,
+        true
+      )) as {cancelToken?: string};
+
+      expect(created.cancelToken).toEqual(expect.any(String));
+      expect(loggerMock.warn).toHaveBeenCalledWith('booking.cancel_link.failed', {
+        error: 'smtp down',
+      });
+    });
+
+    it('mails nothing for a staff submission, which carries no token', async () => {
+      configMock.get.mockReturnValue('https://example.test');
+
+      await service.createBooking({nick: 'Rezerwacja'} as never, 'u2', false);
+
+      expect(notificationsMock.notifyBookingReceived).not.toHaveBeenCalled();
     });
 
     it('does not require RODO for a staff submission', async () => {

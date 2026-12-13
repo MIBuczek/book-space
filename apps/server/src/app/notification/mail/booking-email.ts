@@ -73,6 +73,25 @@ const bookingVariables = (
   tenantName,
 });
 
+/**
+ * The receipt for a public request, carrying the self-cancellation link (issue #194).
+ *
+ * Kept as its own builder rather than a fifth positional argument to `bookingEmail`: the link
+ * is the only variable the four existing templates do not have, and threading an optional
+ * parameter through every call site to serve one of them would hide which template uses it.
+ * `{{cancelLink}}` is a *required* placeholder of `booking-created`, so a caller that forgets
+ * the link fails the send rather than mailing a request with no way out of it.
+ */
+const bookingReceivedEmail = (
+  booking: INotifiableBooking,
+  cancelLink: string,
+  tenantName: string = DEFAULT_TENANT_NAME
+): {subject: string; text: string} =>
+  renderTemplate(NOTIFICATION_TEMPLATES['booking-created'], {
+    ...bookingVariables(booking, undefined, tenantName),
+    cancelLink,
+  });
+
 /** The subject and body of a booking notification, rendered from its template. */
 const bookingEmail = (
   booking: INotifiableBooking,
@@ -82,5 +101,5 @@ const bookingEmail = (
 ): {subject: string; text: string} =>
   renderTemplate(NOTIFICATION_TEMPLATES[templateId], bookingVariables(booking, buildingEmail, tenantName));
 
-export {flatBookingTime, joinSlots, bookingVariables, bookingEmail};
+export {flatBookingTime, joinSlots, bookingVariables, bookingEmail, bookingReceivedEmail};
 export type {INotifiableBooking};

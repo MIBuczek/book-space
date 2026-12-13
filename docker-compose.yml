@@ -30,6 +30,9 @@ services:
       # Seed the twelve reference facilities on first start. Off by default; the
       # seed is authoritative and overwrites an administrator's facility edits.
       SEED_REFERENCE_DATA: ${SEED_REFERENCE_DATA:-false}
+      # The UI's public origin, so the cancellation link the API mails an applicant points at
+      # this stack rather than at a relative path (issue #194).
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:4200}
     ports:
       - '3000:3000'
 

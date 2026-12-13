@@ -33,6 +33,13 @@ describe('appRoutes', () => {
     expect((component as { name: string }).name).toBe('BookingRequestComponent');
   });
 
+  it('declares the public cancellation route (issue #194)', async () => {
+    const cancel = route('cancel-booking/:id');
+    expect(cancel.canMatch).toBeUndefined();
+    const component = await cancel.loadComponent?.();
+    expect((component as { name: string }).name).toBe('CancelBookingComponent');
+  });
+
   it('declares the contact route', async () => {
     const component = await route('contact').loadComponent?.();
     expect((component as { name: string }).name).toBe('ContactComponent');

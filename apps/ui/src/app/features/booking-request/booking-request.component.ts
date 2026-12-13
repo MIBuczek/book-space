@@ -1,10 +1,11 @@
 import {Component, computed, inject, linkedSignal, signal} from '@angular/core';
+import {RouterLink} from '@angular/router';
 import {HttpErrorResponse} from '@angular/common/http';
 import {rxResource} from '@angular/core/rxjs-interop';
 import {TranslatePipe} from '@ngx-translate/core';
 import {injectTranslate} from '@booking/i18n';
 import {IPublicBuilding} from '@models/building.model';
-import {TClientType, TPayment} from '@models/booking.model';
+import {IBookingCreated, TClientType, TPayment} from '@models/booking.model';
 import {BookingRequestsApi} from '../../core/booking-requests.api';
 import {FacilitiesApi} from '../../core/facilities.api';
 import {
@@ -68,6 +69,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
     CheckboxComponent,
     DatePickerComponent,
     InputComponent,
+    RouterLink,
     SelectComponent,
     TranslatePipe,
   ],
@@ -77,6 +79,12 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
 
       @if (submitted()) {
         <book-space-alert tone="success">{{ 'bookingRequest.success' | translate }}</book-space-alert>
+        @if (cancelToken()) {
+          <p>{{ 'bookingRequest.cancelHint' | translate }}</p>
+          <a [routerLink]="['/cancel-booking', createdId()]" [fragment]="'token=' + cancelToken()">
+            {{ 'bookingRequest.cancelLink' | translate }}
+          </a>
+        }
       } @else {
         <form class="bs-card" (submit)="submit($event)" novalidate>
           <fieldset>
@@ -432,6 +440,17 @@ export class BookingRequestComponent {
   readonly extraOptions = signal<IExtraOptionEntry[]>([]);
 
   readonly submitted = signal(false);
+
+  /**
+   * The created booking's id and its self-cancellation token (issue #194).
+   *
+   * The token is returned **once**, on this response, and is not on any read — so this page is
+   * the only place the applicant can collect it, and the link below is the only copy they get
+   * until the e-mail half lands with the mail-provider decision (#197). A reload of this page
+   * loses it; the copy says so.
+   */
+  readonly createdId = signal<string | null>(null);
+  readonly cancelToken = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly formError = signal<string | null>(null);
 
@@ -587,8 +606,10 @@ export class BookingRequestComponent {
     this.requestsApi
       .create(buildRequest(this.value(), facility, this.slots(), this.extraOptions()))
       .subscribe({
-        next: () => {
+        next: (created: IBookingCreated) => {
           this.submitting.set(false);
+          this.createdId.set(created._id);
+          this.cancelToken.set(created.cancelToken ?? null);
           this.submitted.set(true);
         },
         error: (error: unknown) => {

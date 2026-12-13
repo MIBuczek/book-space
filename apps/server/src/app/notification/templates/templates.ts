@@ -43,6 +43,7 @@ interface INotificationTemplate {
 const TEMPLATE_IDS = [
   'booking-facility',
   'booking-staff',
+  'booking-created',
   'booking-approved',
   'booking-rejected',
   'contact-message',
@@ -99,6 +100,43 @@ const NOTIFICATION_TEMPLATES: Record<TTemplateId, INotificationTemplate> = {
       '\n',
       '{{parsedBookingTime}}\n',
       '{{#message}}\nWiadomość: {{message}}\n{{/message}}',
+    ].join(''),
+  },
+  /**
+   * The receipt, sent to the applicant when a public request is stored (issue #194).
+   *
+   * It is the only copy of the self-cancellation link the applicant keeps: the create response
+   * carries the token once, and a page that is closed cannot be recovered. The link is a
+   * capability, so the body also says it is not sent again — an applicant who forwards the
+   * message forwards the ability to cancel.
+   */
+  'booking-created': {
+    id: 'booking-created',
+    recipient: 'APPLICANT',
+    subject: 'Przyjęliśmy Twoją prośbę o rezerwację: {{building}} ({{city}})',
+    body: [
+      'Witam,\n',
+      '\n',
+      'Twoja prośba o rezerwację została przyjęta i oczekuje na zatwierdzenie.\n',
+      '\n',
+      'Obiekt: {{building}}\n',
+      'Miejscowość: {{city}}\n',
+      'Płatność: {{payment}}\n',
+      'Osoba: {{person}}\n',
+      '{{#club}}Firma: {{club}}\n{{/club}}',
+      '\n',
+      '{{parsedBookingTime}}\n',
+      '{{#message}}\nWiadomość: {{message}}\n{{/message}}',
+      '\n',
+      'Aby anulować tę prośbę, otwórz link poniżej. Link działa tylko dla tej rezerwacji\n',
+      'i nie jest wysyłany ponownie, więc zachowaj tę wiadomość.\n',
+      '\n',
+      '{{cancelLink}}\n',
+      '\n',
+      'Po zatwierdzeniu rezerwacji anulowanie wymaga kontaktu z obsługą.\n',
+      '\n',
+      'Pozdrawiamy,\n',
+      '{{tenantName}}\n',
     ].join(''),
   },
   'booking-approved': {

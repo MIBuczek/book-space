@@ -41,6 +41,16 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    // The applicant's cancellation link (issue #194). Public, like the request it cancels:
+    // the token in the fragment is the credential, and the page reads it there rather than
+    // from a query string so it never reaches a server log.
+    path: 'cancel-booking/:id',
+    loadComponent: () =>
+      import('./features/cancel-booking/cancel-booking.component').then(
+        (m) => m.CancelBookingComponent
+      ),
+  },
+  {
     path: 'admin',
     canMatch: [authGuard, capabilityGuard('staff')],
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),

@@ -1,7 +1,7 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
-import {IBookingRequest} from '@models/booking.model';
+import {IBooking, IBookingRequest} from '@models/booking.model';
 import {BookingRequestsApi} from './booking-requests.api';
 
 const request: IBookingRequest = {
@@ -42,5 +42,20 @@ describe('BookingRequestsApi', () => {
     http.flush({_id: 'b1'});
 
     expect(received).toEqual({_id: 'b1'});
+  });
+
+  it('sends the cancellation token in the body, never in the path (issue #194)', () => {
+    const token = 'T'.repeat(43);
+    let received: IBooking | undefined;
+    api.cancel('b1', token).subscribe((value) => (received = value));
+
+    const http = httpMock.expectOne('/api/bookings/b1/cancel');
+    expect(http.request.method).toBe('POST');
+    // A capability in a path is written to every access log and proxy; in a body it is not.
+    expect(http.request.body).toEqual({token});
+    expect(http.request.url).not.toContain(token);
+    http.flush({_id: 'b1'});
+
+    expect(received).toEqual({_id: 'b1'} as IBooking);
   });
 });

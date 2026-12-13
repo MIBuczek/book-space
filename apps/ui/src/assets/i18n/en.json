@@ -155,7 +155,9 @@
     "seriesBackwards": "The series end date cannot be earlier than its start.",
     "chooseFacility": "Select a facility.",
     "sendValidation": "Could not send the request. Check the details and try again.",
-    "sendGeneric": "Could not send the request. Please try again later."
+    "sendGeneric": "Could not send the request. Please try again later.",
+    "cancelHint": "Save this link — it lets you cancel the request without signing in. The link is not sent by e-mail, so it cannot be recovered once this page is closed.",
+    "cancelLink": "Cancel this booking request"
   },
   "bookings": {
     "title": "Booking list",
@@ -570,5 +572,16 @@
       "OFFICE": "Office",
       "EMPLOYEE": "Employee"
     }
+  },
+  "cancelBooking": {
+    "title": "Cancel the booking request",
+    "question": "Do you want to cancel this booking request? This cannot be undone.",
+    "confirm": "Cancel the request",
+    "done": "Your booking request has been cancelled.",
+    "missingToken": "This link is incomplete. Open the link from your booking confirmation.",
+    "invalid": "We could not find a booking for this link. The link may be out of date.",
+    "accepted": "This booking has already been approved, so it cannot be cancelled online. Please contact us.",
+    "resolved": "Part of this booking has already been settled, so it cannot be cancelled online. Please contact us.",
+    "error": "Could not cancel the request. Please try again later."
   }
 }

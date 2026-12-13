@@ -87,13 +87,22 @@ describe('booking indexes over a real database', () => {
     const explained = (await bookingModel
       .find({'place.city': 'siechnice', 'place.place': 'hala-sportowa', 'bookedTimes.day': {$gte: new Date('2026-03-01T00:00:00Z'), $lte: new Date('2026-03-31T23:59:59Z')}})
       .explain('queryPlanner')) as {
-      queryPlanner: {winningPlan: {stage: string; inputStage?: {stage: string}}};
+      queryPlanner: {winningPlan: {stage: string; inputStage?: {stage: string; inputStage?: {stage: string}}}};
     };
 
     // A `COLLSCAN` means the index exists but is not used for this shape of query — the
-    // defect the acceptance criterion is about. The winning plan is the index scan, possibly
-    // wrapped in a fetch.
-    const stages = [explained.queryPlanner.winningPlan.stage, explained.queryPlanner.winningPlan.inputStage?.stage];
+    // defect the acceptance criterion is about. The winning plan is the index scan, wrapped
+    // in however many stages MongoDB puts above it: `LIMIT → FETCH → IXSCAN` is three levels,
+    // and the booking schema's `select: false` field (`cancelTokenHash`) adds a
+    // `PROJECTION_SIMPLE` above that, so reading only the top one or two stages reports no
+    // index on a correct plan. Walk the whole chain.
+    const stages: string[] = [];
+    let stage = explained.queryPlanner.winningPlan as {stage: string; inputStage?: {stage: string}} | undefined;
+    while (stage) {
+      stages.push(stage.stage);
+      stage = stage.inputStage;
+    }
+
     expect(stages).toContain('IXSCAN');
     expect(stages).not.toContain('COLLSCAN');
   });

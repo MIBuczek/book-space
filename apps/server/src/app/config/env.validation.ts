@@ -66,6 +66,16 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   TENANT_PRIVACY_URL?: string;
+
+  /**
+   * The public origin of the UI, used to build the links the server puts in e-mail
+   * (issue #194). Optional: without it the applicant still receives the token in the create
+   * response and the confirmation page works, but the cancellation link cannot be mailed, so
+   * the send is skipped and logged rather than mailed pointing at a relative path.
+   */
+  @IsOptional()
+  @IsString()
+  PUBLIC_APP_URL?: string;
 }
 
 /**

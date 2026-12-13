@@ -1,4 +1,4 @@
-import {bookingEmail, bookingVariables, flatBookingTime, joinSlots} from './booking-email';
+import {bookingEmail, bookingReceivedEmail, bookingVariables, flatBookingTime, joinSlots} from './booking-email';
 
 const booking = {
   _id: 'b1',
@@ -96,5 +96,29 @@ describe('bookingEmail', () => {
       expect(text).not.toContain('Firma:');
       expect(text).not.toContain('Wiadomość:');
     }
+  });
+});
+
+describe('bookingReceivedEmail', () => {
+  it('carries the cancellation link the create path builds (issue #194)', () => {
+    const link = 'https://example.test/cancel-booking/b1#token=abc';
+    const {subject, text} = bookingReceivedEmail(booking, link);
+
+    expect(subject).toContain('Przyjęliśmy');
+    expect(text).toContain(link);
+    // The link is in the fragment, so it never travels to the server in a request line.
+    expect(text).toContain('#token=');
+  });
+
+  it('refuses to render without a link, rather than mailing a request with no way out', () => {
+    // `{{cancelLink}}` is required, so an empty value fails the send instead of producing a
+    // receipt whose only action is missing.
+    expect(() => bookingReceivedEmail(booking, '')).toThrow();
+  });
+
+  it('signs with the configured tenant name', () => {
+    const {text} = bookingReceivedEmail(booking, 'https://example.test/x', 'Inna Nazwa');
+    expect(text).toContain('Inna Nazwa');
+    expect(text).not.toContain('Book Space');
   });
 });

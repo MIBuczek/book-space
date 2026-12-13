@@ -3,10 +3,12 @@ import {Test} from '@nestjs/testing';
 import {StructuredLogger} from '../logging/structured-logger';
 import {getModelToken} from '@nestjs/mongoose';
 import {JwtService} from '@nestjs/jwt';
+import {ConfigService} from '@nestjs/config';
 import {AuthGuard} from '@nestjs/passport';
 import {BookingController} from './controller/booking.controller';
 import {BookingService} from './service/booking.service';
 import {OptionalJwtAuthGuard} from '../authorization/guards/optional-jwt-auth.guard';
+import {NotificationService} from '../notification/service/notification.service';
 import {RateLimitGuard} from '../security/rate-limit/rate-limit.guard';
 import {HoneypotGuard} from '../security/honeypot/honeypot.guard';
 
@@ -46,6 +48,8 @@ describe('BookingService error mapping (regression)', () => {
         {provide: getModelToken('Building'), useValue: {findOne: jest.fn()}},
         {provide: StructuredLogger, useValue: {log: jest.fn(), warn: jest.fn(), error: jest.fn()}},
         {provide: JwtService, useValue: {sign: jest.fn(), verify: jest.fn()}},
+        {provide: ConfigService, useValue: {get: () => undefined}},
+        {provide: NotificationService, useValue: {notifyBookingReceived: jest.fn()}},
       ],
     })
       .overrideGuard(AuthGuard('jwt'))

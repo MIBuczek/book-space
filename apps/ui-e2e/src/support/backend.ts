@@ -225,6 +225,10 @@ export async function startBackend(): Promise<E2EBackend> {
       JWT_SECRET,
       PORT: String(API_PORT),
       SEED_REFERENCE_DATA: 'true',
+      // Blank on purpose: the receipt e-mail (issue #194) needs a public origin to build its
+      // link, so an empty value keeps the create path from attempting a send the stack has no
+      // transport for. The journey reads the token from the create response instead.
+      PUBLIC_APP_URL: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

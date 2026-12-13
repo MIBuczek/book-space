@@ -48,6 +48,10 @@ const mailTransportProvider = {
     ])
   ],
   providers: [JwtStrategy, NotificationService, mailTransportProvider],
+  // Exported for the booking create path, which mails the applicant their cancellation link
+  // (issue #194). It is the one booking write that notifies on its own, because the token it
+  // hands back is useless if the page carrying it is closed.
+  exports: [NotificationService],
   controllers: [NotificationController]
 })
 export class NotificationModule {}

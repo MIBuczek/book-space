@@ -8,7 +8,7 @@ import {StructuredLogger} from '../../logging/structured-logger';
 import {currentActorId} from '../../logging/request-context';
 import {errorMessage, errorStatus} from '../../utility/http-error';
 import {IMailMessage, IMailTransport, MAIL_TRANSPORT} from '../mail/mail-transport';
-import {INotifiableBooking, bookingEmail} from '../mail/booking-email';
+import {INotifiableBooking, bookingEmail, bookingReceivedEmail} from '../mail/booking-email';
 import {renderTemplate} from '../templates/render';
 import {NOTIFICATION_TEMPLATES} from '../templates/templates';
 import {BookingNotificationDto, MessageDto} from '../models/notification.dto';
@@ -71,6 +71,44 @@ export class NotificationService {
     await this.send({to: recipient, subject, text}, {
       bookingId: String(booking._id),
       audience: request.audience,
+    });
+    return {status: 'sent'};
+  }
+
+  /**
+   * Sends the applicant the receipt for a public request, with its cancellation link
+   * (issue #194).
+   *
+   * The recipient is the booking's own `personEmail`, so the link cannot be mailed to an
+   * address a caller names. The quota is checked against that address *before* the transport
+   * runs, the same as every other send: a script that posts requests with one address spends
+   * that address's allowance rather than the operator's.
+   *
+   * A failure is thrown, not swallowed, so the caller decides what it means. `createBooking`
+   * catches it and keeps the booking: the record and the token are already stored and
+   * returned, so a mail failure must not turn a stored request into an error the applicant
+   * retries into a duplicate.
+   */
+  async notifyBookingReceived(
+    booking: INotifiableBooking & {_id?: unknown},
+    cancelLink: string
+  ): Promise<{status: string}> {
+    const recipient = booking.personEmail;
+    if (!recipient) {
+      throw new NotFoundException('The booking has no applicant address');
+    }
+
+    this.quota.assertAllowed(recipient);
+
+    const {subject, text} = bookingReceivedEmail(
+      booking,
+      cancelLink,
+      this.configService.get<string>('TENANT_NAME')
+    );
+
+    await this.send({to: recipient, subject, text}, {
+      bookingId: String(booking._id),
+      audience: APPLICANT_AUDIENCE,
     });
     return {status: 'sent'};
   }
