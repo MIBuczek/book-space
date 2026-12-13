@@ -10,6 +10,7 @@ describe('UI kit barrel', () => {
       'ButtonComponent',
       'CheckboxComponent',
       'DatePickerComponent',
+      'IconComponent',
       'InputComponent',
       'ModalComponent',
       'MonthPickerComponent',

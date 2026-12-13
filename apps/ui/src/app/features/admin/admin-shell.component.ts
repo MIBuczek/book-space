@@ -3,7 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService } from '../../core/auth.service';
 import { SessionStore } from '../../core/session.store';
-import { ButtonComponent } from '../../shared/ui';
+import { ButtonComponent, IconComponent } from '../../shared/ui';
 import { visibleAdminTabs } from '../../shell/navigation';
 
 /**
@@ -19,7 +19,7 @@ import { visibleAdminTabs } from '../../shell/navigation';
  */
 @Component({
   selector: 'book-space-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonComponent, TranslatePipe],
+  imports: [ButtonComponent, IconComponent, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   template: `
     <div class="bs-admin">
       <nav class="bs-admin__tabs" [attr.aria-label]="'admin.sectionsAria' | translate">
@@ -38,6 +38,7 @@ import { visibleAdminTabs } from '../../shell/navigation';
           }
         </ul>
         <book-space-button variant="secondary" (pressed)="signOut()">
+          <book-space-icon name="log-out" />
           {{ 'admin.signOut' | translate }}
         </book-space-button>
       </nav>

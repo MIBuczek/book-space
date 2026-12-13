@@ -872,6 +872,20 @@ Three things that are easy to get wrong:
   dialog leaves stale state behind. The element is closed, not removed, because `close()` is
   what restores focus to the trigger. A confirmation that demands an answer is
   `role="alertdialog"`.
+- **The icon set is Lucide, ISC, copied rather than installed (#218).** `shared/ui/icons.ts`
+  holds the paths (from `lucide-static@0.562.0`, 24×24, 2px round stroke) with the licence notice
+  in its header, and `README.md` records it again — ISC asks for the notice to travel with the
+  copy, and a package dependency would pull a whole icon library in for twelve glyphs.
+  `book-space-icon` renders one `<path>`: each Lucide `<circle>` is written as two arc commands,
+  so there is no `innerHTML` binding for Angular's sanitiser to vet. The mode is `label` —
+  absent is decorative (`aria-hidden`, no role, no name) and present is meaningful (`role="img"`
+  + `aria-label`). Decorative is the default on purpose: an icon beside its own label is
+  announced twice. A glyph-only control must pass a label, the same rule `ButtonComponent`'s
+  `iconOnly` carries. `focusable="false"` is not decoration — an inline SVG in the tab order is a
+  keyboard trap with nothing visible to explain it. Icons are `1em` square so they follow the
+  text size; do not give one a fixed pixel size. The app had no emoji controls when #218 was
+  written, so the work was the set plus the three places an icon earns its keep (the alert's
+  four tones, the pagination chevrons, the sign-out `log-out`); row actions keep their words.
 - **One alert and one pill, and the tone is an attribute (#217).** `AlertComponent`
   (`book-space-alert`) is the app's only message surface and `BadgeComponent`
   (`book-space-badge`) its only status pill; both carry the tone as `data-tone`, so a spec

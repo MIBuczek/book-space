@@ -455,6 +455,13 @@ DNS control wants.
 | `specs/002-dependency-modernization` | Specification and plan for the toolchain upgrade              |
 | `specs/003-azure-deployment`         | Specification, plan and contracts for the Azure deployment    |
 
+## Third-party assets
+
+The UI's icons are **Lucide** (<https://lucide.dev>), **ISC licence**, © Lucide contributors. The
+paths live in `apps/ui/src/app/shared/ui/icons.ts` with the notice in their header, so the copy is
+self-describing; nothing is fetched at runtime and no icon package is a dependency. ServiceNow's
+icon set is proprietary, so it is a design reference only, never a source.
+
 ## Documentation
 
 - [`specs/001-booking-platform-rewrite/spec.md`](specs/001-booking-platform-rewrite/spec.md) —

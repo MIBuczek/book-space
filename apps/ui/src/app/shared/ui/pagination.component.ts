@@ -2,6 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { injectTranslate } from '@booking/i18n';
 import { ButtonComponent } from './button.component';
+import { IconComponent } from './icon.component';
 
 /**
  * Page navigation over a known total.
@@ -13,7 +14,7 @@ import { ButtonComponent } from './button.component';
  */
 @Component({
   selector: 'book-space-pagination',
-  imports: [ButtonComponent, TranslatePipe],
+  imports: [ButtonComponent, IconComponent, TranslatePipe],
   template: `
     <nav class="bs-pagination" [attr.aria-label]="'shared.pagination.ariaLabel' | translate">
       <book-space-button
@@ -21,6 +22,7 @@ import { ButtonComponent } from './button.component';
         [disabled]="page() <= 1"
         (pressed)="goTo(page() - 1)"
       >
+        <book-space-icon name="chevron-left" />
         {{ 'shared.pagination.previous' | translate }}
       </book-space-button>
       <span class="bs-pagination__status">{{ status() }}</span>
@@ -30,6 +32,7 @@ import { ButtonComponent } from './button.component';
         (pressed)="goTo(page() + 1)"
       >
         {{ 'shared.pagination.next' | translate }}
+        <book-space-icon name="chevron-right" />
       </book-space-button>
     </nav>
   `,
