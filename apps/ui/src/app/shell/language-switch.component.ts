@@ -41,6 +41,14 @@ import { LanguageStore } from '@booking/i18n';
       .bs-language__label {
         font-size: 0.875rem;
       }
+      /* Phone (#219): the banner is one row and the word "Język" is 40px of it. The select keeps
+         its aria-label, so hiding the visible label changes nothing for assistive technology —
+         which is why the label is hidden rather than the select narrowed. */
+      @media (max-width: 639px) {
+        .bs-language__label {
+          display: none;
+        }
+      }
     `,
   ],
 })

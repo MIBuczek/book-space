@@ -42,7 +42,7 @@ import { LanguageSwitchComponent } from './language-switch.component';
         @if (session.isAuthenticated()) {
           <span class="bs-banner__user">{{ session.user()?.email }}</span>
           <book-space-button variant="secondary" (pressed)="signOut()">
-          <book-space-icon name="log-out" />
+            <book-space-icon name="log-out" />
             {{ 'nav.signOut' | translate }}
           </book-space-button>
         } @else {
@@ -66,6 +66,12 @@ import { LanguageSwitchComponent } from './language-switch.component';
         color: var(--bs-color-surface);
         font-weight: 700;
         text-decoration: none;
+        /* The brand is the one element that may give up width: a long tenant name truncates
+           instead of pushing the session controls off a 360px screen. */
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .bs-banner__menu {
         font: inherit;
@@ -90,6 +96,26 @@ import { LanguageSwitchComponent } from './language-switch.component';
       }
       @media (min-width: 960px) {
         .bs-banner__menu {
+          display: none;
+        }
+      }
+      /* Below the tablet breakpoint the signed-in address goes: it is decoration, and it is the
+         widest thing in the row that nobody needs to act on. The language switch and the
+         sign-out control stay (#219). */
+      @media (max-width: 959px) {
+        .bs-banner__user {
+          display: none;
+        }
+      }
+      /* Phone (#219): the brand is the third thing competing for 345px. Hidden rather than
+         truncated — an ellipsis where the product name should be reads as a layout bug, and the
+         drawer's "Kalendarz" link and the footer both lead home. */
+      @media (max-width: 639px) {
+        .bs-banner {
+          gap: var(--bs-space-2);
+          padding: 0 var(--bs-space-3);
+        }
+        .bs-banner__brand {
           display: none;
         }
       }

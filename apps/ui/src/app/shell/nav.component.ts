@@ -48,6 +48,14 @@ import { SidebarComponent } from './sidebar.component';
         flex: 1;
         min-width: 0;
       }
+      /* Wide (#219): a 1920px monitor should show a document, not a 1.9-metre table row. The
+         cap is the third breakpoint, so the layout changes at the width the convention names. */
+      @media (min-width: 1280px) {
+        .bs-nav__page {
+          max-width: 80rem;
+          margin-inline: auto;
+        }
+      }
     `,
   ],
 })

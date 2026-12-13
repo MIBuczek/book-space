@@ -101,7 +101,11 @@ interface IContactBlock {
       .bs-contact__small {
         font-size: var(--bs-font-size-14);
       }
-      @media (max-width: 890px) {
+      /* Below the tablet breakpoint the page is one column — the same width at which the
+         sidebar becomes a drawer. The blocks carry flex-wrap, so they wrap without this rule;
+         it is the centring and the column direction that need saying, and 890px was a fourth
+         breakpoint invented for one screen (#219). */
+      @media (max-width: 959px) {
         .bs-contact {
           flex-direction: column;
           align-items: center;

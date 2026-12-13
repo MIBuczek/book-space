@@ -1,4 +1,19 @@
-/* Global styles. */
+/*
+ * Global styles.
+ *
+ * Breakpoints (#219) are 640, 960 and 1280 and nothing else:
+ *
+ *  - **640 — phone.** Forms and detail lists stack, the banner drops the signed-in address,
+ *    the admin tab bar scrolls sideways instead of pushing the page wide.
+ *  - **960 — tablet.** The sidebar stops being an off-canvas drawer and becomes a column; the
+ *    banner's menu button disappears. Below it, `open` on the sidebar slides it in.
+ *  - **1280 — wide.** The page area stops stretching and centres, so a 1920px monitor shows a
+ *    document rather than a 1.9-metre table row.
+ *
+ * They are literals because a CSS custom property cannot be used in a media query and the
+ * workspace has no SCSS variable layer — an `@media (max-width: var(--bs-bp))` silently never
+ * matches. Use these three widths; do not invent a fourth.
+ */
 @use './styles/tokens';
 
 *,
@@ -104,6 +119,7 @@ textarea {
  */
 .bs-modal__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--bs-space-2);
   margin-top: var(--bs-space-4);
@@ -127,17 +143,6 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--bs-space-1);
-}
-
-/* The modal's action row (#217). Projected content is rendered in the *caller's* template, so
-   the modal's own component-scoped styles cannot reach it — this rule has to be global. Without
-   it the buttons inherit `.bs-modal__body`'s column and stack vertically. */
-.bs-modal__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--bs-space-2);
-  margin-top: var(--bs-space-2);
 }
 
 /* Card / panel (#215): one surface for the calendar, the booking form, the contact blocks and
@@ -212,6 +217,16 @@ textarea {
 }
 
 /*
+ * Phone (#219). The card's 24px horizontal padding is a third of a 360px viewport, so it drops
+ * to 16 — the content is the same, the gutter stops eating the line length.
+ */
+@media (max-width: 639px) {
+  .bs-card {
+    padding: var(--bs-space-4);
+  }
+}
+
+/*
  * The printable report (FR-030).
  *
  * The Summary tab marks its report element `bs-printable` and calls `window.print()`; this
@@ -238,9 +253,14 @@ textarea {
     position: absolute;
     inset: 0 auto auto 0;
     width: 100%;
+    max-width: none;
     padding: 15mm;
     border: none;
     /* A shadow prints as a grey smear on most printers; the report is a document, not a card. */
     box-shadow: none;
+    /* Without this the browser drops every background — the table's header band and the
+       status column lose the shading the report is read by. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

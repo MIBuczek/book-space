@@ -323,6 +323,16 @@ const SIZE_OPTIONS = SIZES;
         gap: 0.25rem 1rem;
         margin: 0;
       }
+      /* Phone (#219): a label column plus a value column in 360px leaves neither enough room,
+         so the pair stacks — the term keeps its weight, which is what still reads as a pair. */
+      @media (max-width: 639px) {
+        .bs-facilities__details dl {
+          grid-template-columns: 1fr;
+        }
+        .bs-facilities__details dd + dt {
+          margin-top: var(--bs-space-2);
+        }
+      }
       .bs-facilities__details dt {
         font-weight: 600;
       }

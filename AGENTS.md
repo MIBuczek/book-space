@@ -1338,6 +1338,50 @@ Three things that are easy to get wrong:
   retired facilities for the same reason: withholding them would make a deactivation invisible in
   the admin area.
 
+## Responsive layout and print (#219)
+
+- **Three breakpoints, and a spec that keeps it at three.** 640 (phone), 960 (tablet — the
+  sidebar stops being a drawer), 1280 (wide — the page area stops stretching and centres at
+  `80rem`). `apps/ui/src/app/responsive.spec.ts` reads every `@media` width in `styles.scss` and
+  in every component's `styles` block and asserts the set is exactly `{640, 960, 1280}`, with
+  `max-width: 639px`/`959px` normalised to the same breakpoint they sit below. The guard found a
+  fourth width that had been eyeballed into the contact page (890px, now 959) — that is the
+  defect it exists for. Do not add a breakpoint for one screen; pick the nearest of the three.
+- **A media query cannot read a CSS custom property.** `@media (max-width: var(--bs-bp))` never
+  matches, and the workspace has no SCSS variable layer, so the three widths are literals. The
+  convention is written at the top of `styles.scss`, where the next reader will look.
+- **jsdom does not evaluate a media query, so the layout's own guard reads the stylesheet as
+  text.** A spec that mounts a component can only assert markup, which is not the claim. The
+  honest check is the source: the breakpoint set, and the print block hiding `body *` while
+  re-showing `.bs-printable` with `print-color-adjust: exact`. Same shape as
+  `no-hardcoded-copy.spec.ts`.
+- **Measure overflow, do not eyeball it.** A page that overflows its viewport shows a horizontal
+  scrollbar, and a screenshot of an iframe makes an iframe's own edge look like a clipped
+  element. `document.documentElement.scrollWidth` read from a same-origin `<iframe>` per width
+  is the measurement that distinguishes the two; all pages here measure ≤ their viewport at 360,
+  640, 960 and 1280.
+- **A phone drops the banner's decoration, not its controls.** Below 960 the signed-in address
+  goes, below 640 the brand and the language switch's visible label go (the `<select>` keeps its
+  `aria-label`, so nothing changes for assistive technology). The menu toggle, the language
+  select and sign-out stay: they are the three things a user acts on. A truncated brand
+  ("B…") is worse than no brand — the drawer's "Kalendarz" link and the footer both lead home.
+- **Rows that must not push the page wide scroll or wrap, and the choice is per row.** The admin
+  tab bar scrolls sideways (a wrapped underline bar reads as two bars) and the tables scroll
+  inside `book-space-table`'s wrapper; filter rows and the calendar's view buttons wrap. A
+  non-wrapping row is what gives the whole page a horizontal scrollbar because of one control.
+- **A backtick inside a CSS comment ends the component's template literal.** `styles: [\`…\`]`
+  is a template string, so a comment such as ``/* the `dt` keeps its weight */`` closes it and the
+  compiler reports `Failed to resolve styles at position 1 to a string`, naming no file. Use
+  plain words in a CSS comment; three of them in #219 cost a build cycle each.
+- **One rule, one declaration.** `.bs-modal__actions` was declared twice — once by T048 and once
+  by #217 with a different `margin-top` — and the later one won silently, because CSS has no
+  duplicate-declaration error. When a restyle touches a global class, grep for it first.
+- **The printable report is one page because the chrome is hidden, not because it is short.**
+  `@media print` hides every element and re-shows `.bs-printable`; `print-color-adjust: exact`
+  keeps the table's header band and the status shading, which the browser drops by default. The
+  report node is `.bs-card.bs-printable`, so the card's padding, border and shadow are the
+  screen's; the print block strips them.
+
 ## Internationalisation and translation (T210–T263)
 
 The copy is **runtime data**, not a compiled-in catalogue: `apps/ui/src/assets/i18n/pl.json`
