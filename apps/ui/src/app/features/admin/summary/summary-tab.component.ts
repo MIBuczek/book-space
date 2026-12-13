@@ -11,6 +11,7 @@ import {
   CheckboxComponent,
   ISelectOption,
   MonthPickerComponent,
+  PageHeaderComponent,
   SelectComponent,
 } from '../../../shared/ui';
 import {
@@ -50,10 +51,10 @@ const thisMonth = (): Date => {
  */
 @Component({
   selector: 'book-space-summary-tab',
-  imports: [ButtonComponent, CheckboxComponent, MonthPickerComponent, SelectComponent, TranslatePipe],
+  imports: [ButtonComponent, CheckboxComponent, MonthPickerComponent, PageHeaderComponent, SelectComponent, TranslatePipe],
   template: `
     <section class="bs-page">
-      <h1>{{ 'summary.title' | translate }}</h1>
+      <book-space-page-header [title]="'summary.title'" />
 
       <div class="bs-summary__controls">
         <book-space-select

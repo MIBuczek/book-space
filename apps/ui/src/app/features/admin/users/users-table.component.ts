@@ -15,6 +15,7 @@ import {
   ISelectOption,
   InputComponent,
   ModalComponent,
+  PageHeaderComponent,
   SelectComponent,
   TableComponent,
 } from '../../../shared/ui';
@@ -57,13 +58,14 @@ import {cityOptions as buildCityOptions} from '../../../core/city-options';
     CheckboxComponent,
     InputComponent,
     ModalComponent,
+    PageHeaderComponent,
     SelectComponent,
     TableComponent,
     TranslatePipe,
   ],
   template: `
     <section class="bs-page">
-      <h1>{{ 'users.title' | translate }}</h1>
+      <book-space-page-header [title]="'users.title'" />
 
       <div class="bs-users__controls">
         <book-space-button variant="primary" (pressed)="openCreate()">

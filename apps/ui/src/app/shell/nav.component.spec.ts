@@ -141,4 +141,32 @@ describe('NavComponent', () => {
 
     expect(session.isAuthenticated()).toBe(false);
   });
+
+  it('opens the drawer from the banner toggle and closes it on navigation', async () => {
+    const router = TestBed.inject(Router);
+    const fixture = render();
+    const element = (): HTMLElement => fixture.nativeElement;
+    const toggle = (): HTMLButtonElement =>
+      element().querySelector('.bs-banner__menu') as HTMLButtonElement;
+    const sidebar = (): HTMLElement =>
+      element().querySelector('.bs-sidebar') as HTMLElement;
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(sidebar().classList).not.toContain('bs-sidebar--open');
+
+    toggle().click();
+    fixture.detectChanges();
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(sidebar().classList).toContain('bs-sidebar--open');
+
+    // A drawer left open over the page the user just navigated to is the usual failure of
+    // this pattern, so the navigation is what closes it.
+    await router.navigateByUrl('/contact');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(sidebar().classList).not.toContain('bs-sidebar--open');
+  });
 });

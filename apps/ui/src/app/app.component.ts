@@ -16,10 +16,11 @@ import { NavComponent } from './shell/nav.component';
   imports: [RouterOutlet, NavComponent, FooterComponent, CookieNoticeComponent],
   template: `
     <div class="bs-app">
-      <book-space-nav />
-      <main class="bs-app__main">
-        <router-outlet />
-      </main>
+      <book-space-nav>
+        <main class="bs-app__main">
+          <router-outlet />
+        </main>
+      </book-space-nav>
       <book-space-footer />
       <book-space-cookie-notice />
     </div>
@@ -33,6 +34,7 @@ import { NavComponent } from './shell/nav.component';
       }
       .bs-app__main {
         flex: 1;
+        min-width: 0;
       }
     `,
   ],

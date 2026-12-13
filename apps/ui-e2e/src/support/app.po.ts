@@ -7,12 +7,12 @@
 
 /** The top navigation, present on every page. */
 export const nav = {
-  link: (label: string) => cy.contains('.bs-nav__links a', label),
-  signInLink: () => cy.get('.bs-nav__session').contains('a', 'Zaloguj'),
-  signOutButton: () => cy.get('.bs-nav__session').contains('button', 'Wyloguj'),
-  userEmail: () => cy.get('.bs-nav__user'),
-  /** Whether the Admin link is offered; the API's capability decides it. */
-  adminLink: () => cy.get('.bs-nav__links').contains('a', 'Administracja'),
+  link: (label: string) => cy.contains('.bs-sidebar__public a', label),
+  signInLink: () => cy.get('.bs-banner__session').contains('a', 'Zaloguj'),
+  signOutButton: () => cy.get('.bs-banner__session').contains('button', 'Wyloguj'),
+  userEmail: () => cy.get('.bs-banner__user'),
+  /** The admin section of the sidebar; the API's capability decides whether it exists. */
+  adminSection: () => cy.get('.bs-sidebar__admin'),
 };
 
 /** The public calendar (`/`). */

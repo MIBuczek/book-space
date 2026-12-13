@@ -11,6 +11,7 @@ describe('UI kit barrel', () => {
       'InputComponent',
       'ModalComponent',
       'MonthPickerComponent',
+      'PageHeaderComponent',
       'PaginationComponent',
       'SelectComponent',
       'TableComponent',

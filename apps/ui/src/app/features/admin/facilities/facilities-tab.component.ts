@@ -13,6 +13,7 @@ import {
   ISelectOption,
   InputComponent,
   ModalComponent,
+  PageHeaderComponent,
   SelectComponent,
   TableComponent,
 } from '../../../shared/ui';
@@ -65,10 +66,10 @@ const SIZE_OPTIONS = SIZES;
  */
 @Component({
   selector: 'book-space-facilities-tab',
-  imports: [ButtonComponent, CheckboxComponent, InputComponent, ModalComponent, SelectComponent, TableComponent, TranslatePipe],
+  imports: [ButtonComponent, CheckboxComponent, InputComponent, ModalComponent, PageHeaderComponent, SelectComponent, TableComponent, TranslatePipe],
   template: `
     <section class="bs-page">
-      <h1>{{ 'facilities.title' | translate }}</h1>
+      <book-space-page-header [title]="'facilities.title'" />
 
       <div class="bs-facilities__controls">
         <book-space-select

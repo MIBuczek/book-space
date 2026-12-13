@@ -1,115 +1,71 @@
-import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
-import { DEFAULT_TENANT_NAME } from '@models/tenant.model';
-import { AuthService } from '../core/auth.service';
-import { SessionStore } from '../core/session.store';
-import { TenantStore } from '../core/tenant.store';
-import { ButtonComponent } from '../shared/ui';
-import { LanguageSwitchComponent } from './language-switch.component';
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { BannerComponent } from './banner.component';
+import { SidebarComponent } from './sidebar.component';
 
 /**
- * The top navigation, shared by the public and admin areas.
+ * The application's navigation frame: the top banner, the left sidebar and the page the caller
+ * projects into it.
  *
- * The admin link is offered when the account has the `staff` capability — the API's answer,
- * not a role re-derived here — so a role change reaches the menu without a
- * redeploy. This is presentation, not enforcement: the server decides what a request may do
- * (constitution: server-side enforcement), so a hidden link is a courtesy, not a control.
+ * The drawer state lives here because it is shared between two components — the banner's toggle
+ * and the sidebar's `open` class — and neither should own the other. Navigation closes it: the
+ * user has chosen a destination, so leaving the drawer over the new page would hide the content
+ * they just asked for. `NavigationEnd` rather than `NavigationStart` so a cancelled navigation
+ * (a guard that refuses) does not close it for no reason.
  *
- * The labels are translation keys (FR-001), so the navigation re-renders on a language switch
- * without a rebuild. The language switch itself is hosted here, so it is reachable from every
- * page including the sign-in one.
+ * The page is projected rather than routed inside this component so `AppComponent` keeps owning
+ * the route outlet, and the navigation stays what it is today: a shell around the page, not a
+ * route.
  */
 @Component({
   selector: 'book-space-nav',
-  imports: [RouterLink, RouterLinkActive, ButtonComponent, TranslatePipe, LanguageSwitchComponent],
+  imports: [BannerComponent, SidebarComponent],
   template: `
-    <nav class="bs-nav" [attr.aria-label]="'nav.ariaLabel' | translate">
-      <a class="bs-nav__brand" routerLink="/">{{ 'nav.brand' | translate: { tenant: brand() } }}</a>
-      <ul class="bs-nav__links">
-        <li>
-          <a
-            routerLink="/"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            [routerLinkActiveOptions]="{ exact: true }"
-          >
-            {{ 'nav.calendar' | translate }}
-          </a>
-        </li>
-        <li>
-          <a routerLink="/booking-request" routerLinkActive="active" ariaCurrentWhenActive="page">
-            {{ 'nav.bookingRequest' | translate }}
-          </a>
-        </li>
-        <li>
-          <a routerLink="/contact" routerLinkActive="active" ariaCurrentWhenActive="page">
-            {{ 'nav.contact' | translate }}
-          </a>
-        </li>
-        @if (session.capabilities()?.staff) {
-          <li>
-            <a routerLink="/admin" routerLinkActive="active" ariaCurrentWhenActive="page">
-              {{ 'nav.admin' | translate }}
-            </a>
-          </li>
-        }
-      </ul>
-      <div class="bs-nav__session">
-        <book-space-language-switch />
-        @if (session.isAuthenticated()) {
-          <span class="bs-nav__user">{{ session.user()?.email }}</span>
-          <book-space-button variant="secondary" (pressed)="signOut()">
-            {{ 'nav.signOut' | translate }}
-          </book-space-button>
-        } @else {
-          <a routerLink="/sign-in">{{ 'nav.signIn' | translate }}</a>
-        }
+    <div class="bs-nav">
+      <book-space-banner [drawerOpen]="drawerOpen()" (menuToggled)="toggleDrawer()" />
+      <div class="bs-nav__body">
+        <book-space-sidebar [open]="drawerOpen()" />
+        <div class="bs-nav__page"><ng-content /></div>
       </div>
-    </nav>
+    </div>
   `,
   styles: [
     `
       .bs-nav {
         display: flex;
-        align-items: center;
-        gap: var(--bs-space-6);
-        padding: var(--bs-space-4) var(--bs-space-6);
-        border-bottom: 1px solid var(--bs-color-border);
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
       }
-      .bs-nav__links {
+      .bs-nav__body {
         display: flex;
-        gap: var(--bs-space-4);
-        list-style: none;
-        margin: 0;
-        padding: 0;
+        flex: 1;
+        align-items: stretch;
       }
-      .bs-nav__links a.active {
-        font-weight: var(--bs-font-weight-bold);
-        color: var(--bs-color-primary);
-      }
-      .bs-nav__brand {
-        font-weight: var(--bs-font-weight-bold);
-      }
-      .bs-nav__session {
-        margin-left: auto;
-        display: flex;
-        align-items: center;
-        gap: var(--bs-space-3);
+      .bs-nav__page {
+        flex: 1;
+        min-width: 0;
       }
     `,
   ],
 })
 export class NavComponent {
-  private readonly tenants = inject(TenantStore);
-
-  /** The configured brand, or the product name until the tenant read resolves (FR-007). */
-  readonly brand = computed(() => this.tenants.tenant()?.name ?? DEFAULT_TENANT_NAME);
-  readonly session = inject(SessionStore);
-  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  signOut(): void {
-    this.auth.signOut().subscribe(() => void this.router.navigate(['/']));
+  readonly drawerOpen = signal(false);
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed()
+      )
+      .subscribe(() => this.drawerOpen.set(false));
+  }
+
+  toggleDrawer(): void {
+    this.drawerOpen.update((open) => !open);
   }
 }

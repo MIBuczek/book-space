@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { PageHeaderComponent } from '../../shared/ui';
 
 /**
  * A tab's placeholder body.
@@ -11,10 +12,10 @@ import { TranslatePipe } from '@ngx-translate/core';
  */
 @Component({
   selector: 'book-space-admin-tab',
-  imports: [TranslatePipe],
+  imports: [PageHeaderComponent, TranslatePipe],
   template: `
     <section class="bs-page">
-      <h1>{{ title() | translate }}</h1>
+      <book-space-page-header [title]="title()" />
       <p>{{ 'admin.placeholder.body' | translate }}</p>
     </section>
   `,
