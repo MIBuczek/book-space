@@ -1,5 +1,21 @@
 import {plainToInstance} from 'class-transformer';
-import {IsNotEmpty, IsOptional, IsString, Matches, MinLength, validateSync} from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MinLength,
+  ValidateIf,
+  validateSync
+} from 'class-validator';
+
+/**
+ * The mail provider as the transport will read it: trimmed, lower-cased, and blank meaning
+ * unset. Reading it the same way here and in `selectMailTransport` is what stops a deployment
+ * that writes `MAIL_PROVIDER=ACS` from validating one way and behaving another.
+ */
+const providerName = (o: EnvironmentVariables): string =>
+  o.MAIL_PROVIDER?.trim().toLowerCase() ?? '';
 
 class EnvironmentVariables {
   @IsString()
@@ -13,11 +29,22 @@ class EnvironmentVariables {
   JWT_SECRET!: string;
 
   /**
-   * The outbound-mail provider settings (FR-035). All optional: with no endpoint and no sender
-   * the notification module installs a transport that fails every send, so a missing
-   * configuration is a surfaced failure rather than a silently dropped message. The endpoint is
-   * a URL and the API key is a credential, so both are server-only and must never be exposed to
-   * the client bundle (SC-007).
+   * The outbound-mail provider (issue #197, FR-035): `acs` for Azure Communication Services
+   * Email, `http` for a generic relay that accepts `{from, to, subject, text}`. Optional: unset
+   * infers the provider from the endpoint that is configured, so an existing relay deployment
+   * needs no new variable. The check is case-insensitive and a blank value counts as unset,
+   * because `MAIL_PROVIDER=` in a template means "not configured" rather than "invalid".
+   */
+  @ValidateIf((o: EnvironmentVariables) => providerName(o) !== '')
+  @Matches(/^\s*(acs|http)\s*$/i, {message: 'MAIL_PROVIDER must be one of acs, http'})
+  MAIL_PROVIDER?: string;
+
+  /**
+   * The HTTP relay settings. All optional: with no endpoint and no sender the notification
+   * module installs a transport that fails every send, so a missing configuration is a surfaced
+   * failure rather than a silently dropped message. The endpoint is a URL and the API key is a
+   * credential, so both are server-only and must never be exposed to the client bundle
+   * (SC-007).
    */
   @IsOptional()
   @IsString()
@@ -27,8 +54,38 @@ class EnvironmentVariables {
   @IsString()
   MAIL_API_KEY?: string;
 
+  /**
+   * The ACS Email settings. `MAIL_ACS_ENDPOINT` is the communication resource
+   * (`https://<resource>.<region>.communication.azure.com`) and is required once
+   * `MAIL_PROVIDER=acs`, because a provider that is named and cannot be reached is a
+   * configuration mistake worth refusing at boot rather than at the first send.
+   *
+   * `MAIL_ACS_TOKEN` is a bearer token for a run that has no managed identity — a local
+   * verification against the real resource, never a deployment setting: on App Service the
+   * token comes from the site's identity, so no provider secret is stored at all.
+   */
+  @ValidateIf(
+    (o: EnvironmentVariables) =>
+      providerName(o) === 'acs' || (o.MAIL_ACS_ENDPOINT !== undefined && o.MAIL_ACS_ENDPOINT !== '')
+  )
+  @IsString()
+  @IsNotEmpty({message: 'MAIL_ACS_ENDPOINT is required when MAIL_PROVIDER is acs'})
+  @Matches(/^https:\/\//, {message: 'MAIL_ACS_ENDPOINT must be an https:// URL'})
+  MAIL_ACS_ENDPOINT?: string;
+
   @IsOptional()
   @IsString()
+  MAIL_ACS_TOKEN?: string;
+
+  /**
+   * The sender both providers send as. Optional on its own — no sender means no provider is
+   * configured, which is the fail-loudly transport — but required as soon as a provider is
+   * named, because a named provider with no sender is a half-configuration that would only
+   * fail at the first notification.
+   */
+  @ValidateIf((o: EnvironmentVariables) => providerName(o) !== '')
+  @IsString()
+  @IsNotEmpty({message: 'MAIL_FROM is required when MAIL_PROVIDER is set'})
   MAIL_FROM?: string;
 
   /**

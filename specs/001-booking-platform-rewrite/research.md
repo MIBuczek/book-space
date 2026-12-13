@@ -286,8 +286,17 @@ stylesheet and taken away a working affordance.
 
 ## R8 — Notifications
 
-**Decision**: the API sends e-mail through a provider configured server-side. The empty
-`NotificationModule` becomes the implementation point.
+**Decision**: the API sends e-mail through a provider configured server-side, behind the
+`IMailTransport` seam. The provider is **Azure Communication Services Email** and the **tenant
+owns the sending domain** (issue #197; `spec.md` §9 open question 6): the domain is attached to
+the email communication service as a customer-managed domain, verified with the SPF, DKIM and
+DMARC records the service issues, so mail leaves as the tenant rather than as a shared
+provider domain. Authentication is the App Service **managed identity** — the same identity that
+pulls the image — so the deployment stores no mail credential at all, and `AcsMailTransport`
+sends `{senderAddress, content: {subject, plainText}, recipients: {to: [...]}}` to
+`/emails:send?api-version=2025-09-01` with a bearer token. A generic `HttpMailTransport` remains
+for a non-Azure deployment or a local run; `MAIL_PROVIDER` selects between them, and an
+unconfigured deployment installs a transport that fails every send (FR-036).
 
 **Context**: the legacy UI calls EmailJS directly with service, template and user identifiers
 compiled into the bundle. Notification failure currently shows an error modal but does not
@@ -297,6 +306,15 @@ undo the booking.
 - *Keep EmailJS from the browser* — exposes credentials and cannot be audited.
 - *A full queue with retries* — deferred; a direct send with error surfacing matches current
   behaviour, and FR-036 preserves the "booking is not lost" property.
+- *A third-party transactional provider (SendGrid, Mailgun, Postmark)* — a second vendor, a
+  second bill, a second credential store and a second domain-verification flow, for a workload
+  of a few hundred messages a month. It would also need an egress allowlist from the private
+  VNet that the in-tenant service does not.
+- *An ACS **access key** rather than the managed identity* — a long-lived shared secret in the
+  app settings, which is exactly what the identity exists to avoid; the key would also have to
+  be rotated by hand and would fail `tools/scan-bundle.js` if it ever reached the UI. The
+  transport accepts a bearer token instead, so `MAIL_ACS_TOKEN` can cover a local run without
+  introducing a second authentication path in production.
 
 **Abuse protection (T057, FR-048–FR-051)**. The module's two routes are the only ones an
 unauthenticated caller can drive, so the controls live here as well as on `POST /bookings`:
