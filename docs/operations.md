@@ -298,3 +298,88 @@ nx run ensure-collections:run -- --target "$DB_URI" --dry-run   # inspect withou
 
 Running it twice changes nothing (it catches the `NamespaceExists` error and re-creates indexes
 idempotently), so it is safe as part of a re-runnable deployment.
+
+### Outbound e-mail: ACS Email and the tenant's sending domain
+
+The API sends every notification through **Azure Communication Services Email**, as the tenant's
+own domain (issue #197, `spec.md` §9 open question 6). It is the same tenant and the same
+identity as the rest of the deployment, so sending needs no second cloud, no second bill and no
+provider credential: the App Service's managed identity obtains the token, and the transport
+(`notification/mail/acs-mail-transport.ts`) holds no secret.
+
+The provider is selected by `MAIL_PROVIDER=acs` with `MAIL_ACS_ENDPOINT` and `MAIL_FROM`. An
+unset mail configuration is not silent: the module installs a transport that fails every send,
+so a notification answers `502` and logs `notification.failed` (FR-036). Nothing is ever
+dropped quietly.
+
+#### One-time setup
+
+1. **An email communication service** with the sending domain attached. The domain is
+   customer-managed, so the tenant keeps ownership of it:
+   ```bash
+   az communication email create -n bookspace-email -g "$RG" --location polandcentral \
+     --data-location polandcentral
+   az communication email domain create -n mail.example.com --email-service-name bookspace-email \
+     -g "$RG" --location global --domain-management CustomerManaged
+   ```
+2. **The DNS records the service issues**, at the tenant's registrar. Read them with
+   `az communication email domain show -n mail.example.com --email-service-name bookspace-email -g "$RG"`,
+   then publish:
+   - a **TXT** record for domain ownership (`Domain` verification),
+   - an **SPF** TXT record that authorises ACS to send for the domain,
+   - the two **DKIM** CNAME records,
+   - a **DMARC** TXT record (`_dmarc`) — a `p=none` policy to start, tightened once reports look
+     clean. SPF and DKIM are what receivers check; DMARC is what tells them what to do when both
+     fail, so a domain without it is the one that lands in spam.
+3. **Verify**, then connect the domain to the communication resource:
+   ```bash
+   az communication email domain initiate-verification -n mail.example.com \
+     --email-service-name bookspace-email -g "$RG" --verification-type SPF
+   az communication email domain initiate-verification -n mail.example.com \
+     --email-service-name bookspace-email -g "$RG" --verification-type DKIM
+   az communication email domain initiate-verification -n mail.example.com \
+     --email-service-name bookspace-email -g "$RG" --verification-type Domain
+   ```
+   ACS refuses to send from an unverified domain, so this step is the gate rather than a
+   formality.
+4. **Grant the API's managed identity the right to send.** The app already has a system-assigned
+   identity for the ACR pull; the same one sends mail. Assign it *Communication and Email Service
+   Owner* on the communication resource:
+   ```bash
+   az role assignment create --assignee "$API_PRINCIPAL_ID" \
+     --role "Communication and Email Service Owner" \
+     --scope "$(az communication show -n "$ACS_NAME" -g "$RG" --query id -o tsv)"
+   ```
+5. **Set the app settings** (a release step, not a rebuild):
+   `MAIL_PROVIDER=acs`, `MAIL_ACS_ENDPOINT=https://<resource>.<region>.communication.azure.com`,
+   `MAIL_FROM=rezerwacje@mail.example.com`. `MAIL_FROM` must be on the verified domain — a
+   sender on any other domain is refused by ACS, not by us.
+
+No mail credential is stored in the repository, in a parameter file or in the app settings. That
+is the point of using the identity: there is nothing to rotate and nothing to leak, and
+`tools/scan-bundle.js` therefore finds no provider token in the client bundle (SC-007).
+
+#### Verifying a deployment
+
+Send through the real path rather than a synthetic request — sign in as an administrator and use
+*Powiadom wnioskodawcę* on a booking, or post to `POST /api/notifications/booking`. Then:
+
+- **`202` and `notification.sent` in the log** — accepted by ACS. ACS answers `202 Accepted` with
+  an operation id, so this means *queued*, not *delivered*; delivery status lives in Azure
+  Monitor's email logs.
+- **`502` with `notification.failed`** — the send failed and the real cause is in the log's
+  `response` field. `ACS Email answered 401` is a missing role assignment or a site with no
+  identity; `403` is an unverified domain or a `MAIL_FROM` outside it; `ACS Email needs a managed
+  identity` is a site whose identity was never enabled.
+
+A manual check outside the app, for a token you can inspect: take one with
+`az account get-access-token --resource https://communication.azure.com --query accessToken -o tsv`
+and post the body `acs-mail-transport.ts` builds to
+`$MAIL_ACS_ENDPOINT/emails:send?api-version=2025-09-01` with it as a bearer token. A `202` there
+and a `401` from the app means the app's identity, not the domain, is what needs attention.
+
+#### Local development
+
+There is no managed identity on a workstation, so a local run either uses `MAIL_PROVIDER=http`
+against a relay (or a throwaway SMTP-to-HTTP bridge) or sets `MAIL_ACS_TOKEN` to a short-lived
+token from `az account get-access-token`. Neither belongs in a deployment.

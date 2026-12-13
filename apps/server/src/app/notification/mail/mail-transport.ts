@@ -27,7 +27,10 @@ const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
  */
 class UnconfiguredMailTransport implements IMailTransport {
   async send(): Promise<never> {
-    throw new Error('The mail provider is not configured (set MAIL_ENDPOINT and MAIL_FROM)');
+    throw new Error(
+      'The mail provider is not configured (set MAIL_FROM and either MAIL_ENDPOINT for an HTTP ' +
+        'relay or MAIL_PROVIDER=acs with MAIL_ACS_ENDPOINT)'
+    );
   }
 }
 

@@ -154,12 +154,15 @@ switching the project to npm or pnpm: `yarn.lock` v1 is not readable by them, an
   fails at load with `Failed to load config "plugin:@angular-eslint/template/..."`. Use
   `nx.configs['flat/angular']` and `nx.configs['flat/angular-template']` instead — Nx bundles
   the inline-template processor and the same rule sets, so no `FlatCompat` is needed.
-- **Lint output is 0 errors, 3 warnings.** The warnings are pre-existing `no-unused-vars` /
-  `no-explicit-any` findings in `apps/server`; they are the Stage 5 acceptance baseline. A
-  change in that count means a rule was silently dropped or added. The count was 5 until T007,
-  which removed two genuinely unused imports (`Req` in `authorization.controller.ts`, `TUser`
-  in `users.controller.ts`) — that is the baseline moving because the code changed, not a rule
-  going missing. Check the rule list, not the number, if a change is unexplained.
+- **Lint output is 0 errors, 4 warnings.** The warnings are pre-existing findings in
+  `apps/server` (three `no-explicit-any`/`no-non-null-assertion` in `app.module.ts` and
+  `utility/user-write-error.fun.ts`, one unused `IClientSummary` import in
+  `reporting/pdf/report-pdf.spec.ts`, left by #199); they are the acceptance baseline. A change
+  in that count means a rule was silently dropped or added. The count was 5 until T007, which
+  removed two genuinely unused imports (`Req` in `authorization.controller.ts`, `TUser` in
+  `users.controller.ts`), and 3 before #199 added the spec's unused import — that is the
+  baseline moving because the code changed, not a rule going missing. Check the rule list, not
+  the number, if a change is unexplained.
 - **A pre-save hook does not run for `updateOne`.** `bcrypt` hashing lives in the users schema's
   `pre('save')` hook, so `Model.updateOne` writes the value it is given verbatim. The update path
   therefore hashes the password itself before calling the driver; a refactor that moves hashing
@@ -1980,6 +1983,43 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   UI gate is `canApproveBookings`, so the button and the route agree. The two applicant
   templates carry no `legacyTemplateId` — the legacy app never sent them — and deliberately omit
   the facility variant's `buildingEmail` and the requestor's own `email`/`phone`.
+
+## Outbound e-mail provider (#197)
+
+- **The production provider is ACS Email with the tenant's own verified domain, authenticated by
+  the App Service managed identity.** `AcsMailTransport`
+  (`notification/mail/acs-mail-transport.ts`) posts ACS's own body — `{senderAddress, content:
+  {subject, plainText}, recipients: {to: [{address}]}}` — to
+  `/emails:send?api-version=2025-09-01` with `Authorization: Bearer <token>`. It is a separate
+  transport from `HttpMailTransport`, not a different body in it: pointing `MAIL_ENDPOINT` at
+  ACS would post the wrong shape and be refused.
+- **There is no ACS access key anywhere.** The token comes from the site's identity
+  (`IDENTITY_ENDPOINT` + `IDENTITY_HEADER`, which App Service injects), cached until five
+  minutes before `expires_on`. Do not "simplify" this into an HMAC-signed request with
+  `ACS_ACCESS_KEY`: a long-lived shared secret is what the identity exists to avoid, and it
+  would have to be rotated by hand. `MAIL_ACS_TOKEN` exists only for a local run that has no
+  identity, and is never a deployment setting.
+- **`selectMailTransport` is the single choice, and it is a pure function with a spec.**
+  `mail-transport.factory.ts` picks ACS, the HTTP relay or the fail-loudly transport from
+  `MAIL_PROVIDER` and the endpoints, so the module is wiring only. `MAIL_PROVIDER` may be unset
+  and is then inferred from whichever endpoint is configured — that is what lets an existing
+  relay deployment keep working.
+- **A named provider with half its configuration is refused at boot, not at the first send.**
+  `env.validation.ts` requires `MAIL_ACS_ENDPOINT` (an `https://` URL) when `MAIL_PROVIDER=acs`
+  and `MAIL_FROM` whenever a provider is named. A *blank* `MAIL_PROVIDER`/`MAIL_ACS_ENDPOINT`
+  counts as unset, because `MAIL_PROVIDER=` in a template means "not configured" and would
+  otherwise make a relay deployment fail to start. Unset mail entirely is still legal: the
+  module installs `UnconfiguredMailTransport` and every send answers `502` (FR-036).
+- **`202` from ACS means queued, not delivered.** The transport's success is the provider
+  accepting the message; delivery status is Azure Monitor's. A failure keeps its cause in the
+  log (`notification.failed`'s `response`) while the caller sees the same generic `502`, so a
+  driver or provider message never reaches a client body.
+- **The DNS half is in `docs/operations.md`, not in code.** SPF, the two DKIM CNAMEs and DMARC
+  are published at the tenant's registrar and verified through the email communication service;
+  an unverified domain is refused by ACS, so a deployment that skips that step fails at send
+  time with `403`. The runbook also carries the role assignment (the API identity needs
+  *Communication and Email Service Owner* on the communication resource) — without it the send
+  is a `401`.
 
 ## Abuse protection (T057)
 

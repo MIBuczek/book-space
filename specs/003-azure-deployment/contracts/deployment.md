@@ -36,8 +36,9 @@ Optional (each unset disables the feature rather than breaking boot):
 | Setting | Notes |
 |---------|-------|
 | `SEED_REFERENCE_DATA` | Exact string `true` to seed the twelve facilities; anything else leaves it off. |
-| `MAIL_ENDPOINT`, `MAIL_API_KEY`, `MAIL_FROM` | Outbound mail; unset means a visible `502`. |
-| `SISK_CONTACT_EMAIL` | The SISK inbox for notifications. |
+| `MAIL_PROVIDER=acs`, `MAIL_ACS_ENDPOINT`, `MAIL_FROM` | Outbound mail through ACS Email (issue #197). `MAIL_FROM` must be on the tenant's verified sending domain. The token comes from the app's managed identity, so **no mail credential is stored here**; the identity needs `Communication and Email Service Owner` on the communication resource. |
+| `MAIL_ENDPOINT`, `MAIL_API_KEY`, `MAIL_FROM` | The generic relay alternative, for a deployment without ACS. Either pair, not both; unset means a visible `502`. |
+| `TENANT_STAFF_EMAIL` | The tenant inbox for notifications. |
 | `PUBLIC_RATE_LIMIT`, `PUBLIC_RATE_LIMIT_WINDOW_MS`, `NOTIFICATION_QUOTA`, `NOTIFICATION_QUOTA_WINDOW_MS` | Abuse protection. |
 | `PUBLIC_APP_URL` | The UI's public origin (`https://<custom domain>`, or the UI app's host name without one). The server builds the applicant's cancellation link from it (issue #194); unset skips that e-mail. |
 

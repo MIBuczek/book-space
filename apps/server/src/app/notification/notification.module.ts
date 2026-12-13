@@ -8,34 +8,35 @@ import {BuildingSchema} from '../buildings/schemas/building.schema';
 import {StructuredLogger} from '../logging/structured-logger';
 import {NotificationService} from './service/notification.service';
 import {NotificationController} from './controller/notification.controller';
-import {
-  HttpMailTransport,
-  IMailConfig,
-  IMailTransport,
-  MAIL_TRANSPORT,
-  UnconfiguredMailTransport
-} from './mail/mail-transport';
+import {IMailTransport, MAIL_TRANSPORT} from './mail/mail-transport';
+import {selectMailTransport} from './mail/mail-transport.factory';
 
 /**
- * Chooses the mail transport at construction: an HTTP transport when the provider is
- * configured, otherwise a transport that fails every send. The choice is made once here rather
- * than inside the service, so the service depends only on the `IMailTransport` interface and
- * the tests can substitute a real local server by overriding this provider.
+ * Chooses the mail transport at construction, from `selectMailTransport`'s rules: ACS Email
+ * when `MAIL_PROVIDER=acs` (or only `MAIL_ACS_ENDPOINT` is set), the generic HTTP relay when
+ * `MAIL_ENDPOINT` is set, and a transport that fails every send otherwise (issue #197). The
+ * choice is made once here rather than inside the service, so the service depends only on the
+ * `IMailTransport` interface and the tests can substitute a real local server by overriding
+ * this provider.
  *
- * The settings come from the server environment (FR-035): `MAIL_ENDPOINT`, optional
- * `MAIL_API_KEY` and `MAIL_FROM`. Nothing here reaches the client bundle.
+ * The settings come from the server environment (FR-035) and nothing here reaches the client
+ * bundle (SC-007). ACS authenticates with the App Service managed identity, so the deployment
+ * stores no provider secret at all.
  */
 const mailTransportProvider = {
   provide: MAIL_TRANSPORT,
-  useFactory: (configService: ConfigService, logger: StructuredLogger): IMailTransport => {
-    const endpoint = configService.get<string>('MAIL_ENDPOINT');
-    const from = configService.get<string>('MAIL_FROM');
-    if (!endpoint || !from) {
-      return new UnconfiguredMailTransport();
-    }
-    const config: IMailConfig = {endpoint, from, apiKey: configService.get<string>('MAIL_API_KEY')};
-    return new HttpMailTransport(config, logger);
-  },
+  useFactory: (configService: ConfigService, logger: StructuredLogger): IMailTransport =>
+    selectMailTransport(
+      {
+        provider: configService.get<string>('MAIL_PROVIDER'),
+        from: configService.get<string>('MAIL_FROM'),
+        httpEndpoint: configService.get<string>('MAIL_ENDPOINT'),
+        httpApiKey: configService.get<string>('MAIL_API_KEY'),
+        acsEndpoint: configService.get<string>('MAIL_ACS_ENDPOINT'),
+        acsToken: configService.get<string>('MAIL_ACS_TOKEN')
+      },
+      logger
+    ),
   inject: [ConfigService, StructuredLogger]
 };
 
