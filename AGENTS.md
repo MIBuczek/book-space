@@ -879,6 +879,20 @@ Three things that are easy to get wrong:
   assistive tech while the `<input>` beside it was announced — the same error, two behaviours.
   When adding a field control, copy the association from `InputComponent`, do not just render
   the text.
+- **The admin tab bar is an underline bar, and the indicator sits *on* the rule (#216).** The
+  bar owns the 1px `--bs-color-border` rule; each tab owns a 2px transparent bottom border that
+  becomes `--bs-color-primary` when current. The list carries `margin-bottom: -1px` so the
+  indicator overlaps the rule — without it an active tab reads as a 2px stripe floating above a
+  1px line. The active tab is also semibold, but weight is decoration: `aria-current="page"` is
+  what carries the state, and `admin-shell.component.spec.ts` asserts that `aria-current` and the
+  `active` class name the *same single* tab. Two carriers is how a stale tab keeps its underline
+  after a navigation. The tab list, its order and its capability gates still come from
+  `ADMIN_TABS`; nothing about the styling is per-tab.
+- **The sign-in error colour was the last raw CSS hex in the app (#216).** `sign-in.component.ts`
+  carried `#a4262c`; it is `--bs-color-danger` now. The only hexes left are in
+  `calendar-events.ts`, which is a FullCalendar palette held in TypeScript rather than CSS, so
+  the "no raw hex" rule does not reach it — a token cannot be passed to the library's `color`
+  option.
 - **Navigation marks the current page with `aria-current="page"`, not only a colour class
   (T048).** `RouterLinkActive` sets an `active` class, and the class is a colour/weight change —
   the "state conveyed by colour alone" defect NFR-006 names, invisible to a screen reader.
