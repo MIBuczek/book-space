@@ -129,6 +129,17 @@ textarea {
   gap: var(--bs-space-1);
 }
 
+/* The modal's action row (#217). Projected content is rendered in the *caller's* template, so
+   the modal's own component-scoped styles cannot reach it — this rule has to be global. Without
+   it the buttons inherit `.bs-modal__body`'s column and stack vertically. */
+.bs-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--bs-space-2);
+  margin-top: var(--bs-space-2);
+}
+
 /* Card / panel (#215): one surface for the calendar, the booking form, the contact blocks and
    the printable report. The padding is the 16/24 pair the design calls for — 16 vertically so a
    stack of cards stays compact, 24 horizontally so text does not touch the border. */

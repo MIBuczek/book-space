@@ -440,6 +440,15 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+Messages and state (#217) are two shared controls. `book-space-alert` carries a tone
+(`info`/`success`/`warning`/`danger`) and renders an icon plus the projected text; the role
+follows the tone — `alert` for warning and danger, `status` for info and success — so a caller
+never has to remember which one interrupts. `book-space-badge` is the status pill: a 12px,
+fully rounded label whose tone (`bookingStatusTone`) colours it while the text carries the
+meaning. Both expose the tone as a `data-tone` attribute. The modal's action row is the global
+`.bs-modal__actions`, because projected content is styled by the caller's template and not by
+the modal's scoped styles.
+
 The admin tab bar (#216) is an underline bar: the bar owns the 1px rule, each tab owns a 2px
 bottom border that becomes `--bs-color-primary` when current, and the list is pulled down a pixel
 so the indicator sits on the rule. `aria-current="page"` is the state; the `active` class is its

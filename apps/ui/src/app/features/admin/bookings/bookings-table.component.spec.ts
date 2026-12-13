@@ -9,6 +9,7 @@ import {SessionStore} from '../../../core/session.store';
 import {adminUser, employeeUser, makeUser} from '../../../../testing/fixtures';
 import {BookingsTableComponent} from './bookings-table.component';
 import {provideTestI18n} from '../../../../testing/i18n-testing';
+import {bookingStatusTone} from '../../../shared/ui/status-tone';
 
 const facility = (
   property: string,
@@ -533,6 +534,12 @@ describe('BookingsTableComponent', () => {
 
     setCheckbox(fixture, 'Pokaż szczegóły rezerwacji', true);
     expect(element(fixture).textContent).toContain('Jan Kowalski');
+    // The slot's status is a badge whose tone follows the status; the text is still the label,
+    // so the state does not rest on the colour.
+    const badge = element(fixture).querySelector('.bs-slots .bs-badge') as HTMLElement;
+    expect(badge).not.toBeNull();
+    expect(badge.getAttribute('data-tone')).toBe(bookingStatusTone('INITIAL'));
+    expect(badge.textContent?.trim()).not.toBe('');
 
     setCheckbox(fixture, 'Pokaż szczegóły rezerwacji', false);
     expect(fixture.componentInstance.showDetails()).toBe(false);

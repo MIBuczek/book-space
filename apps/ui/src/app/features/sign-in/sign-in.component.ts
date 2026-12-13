@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
 import { injectTranslate } from '@booking/i18n';
 import { AuthService } from '../../core/auth.service';
-import { ButtonComponent, InputComponent } from '../../shared/ui';
+import { AlertComponent, ButtonComponent, InputComponent } from '../../shared/ui';
 
 // Mirrors the server's `LoginUserDto` bounds (`contracts/openapi.yaml`), not the legacy
 // form's 5–100. The server is the authority: a client that accepts a value the server
@@ -33,7 +33,7 @@ const PASSWORD_MAX = 30;
  */
 @Component({
   selector: 'book-space-sign-in',
-  imports: [ButtonComponent, InputComponent, TranslatePipe],
+  imports: [AlertComponent, ButtonComponent, InputComponent, TranslatePipe],
   template: `
     <section class="bs-page">
       <h1>{{ 'signIn.title' | translate }}</h1>
@@ -53,7 +53,7 @@ const PASSWORD_MAX = 30;
           (valueChange)="onPassword($event)"
         />
         @if (formError()) {
-          <p class="bs-sign-in__error" role="alert">{{ formError() }}</p>
+          <book-space-alert tone="danger">{{ formError() }}</book-space-alert>
         }
         <book-space-button type="submit" [disabled]="submitting()">
           {{ 'signIn.submit' | translate }}
@@ -71,9 +71,6 @@ const PASSWORD_MAX = 30;
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
-      }
-      .bs-sign-in__error {
-        color: var(--bs-color-danger);
       }
     `,
   ],

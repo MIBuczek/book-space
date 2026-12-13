@@ -1,3 +1,5 @@
+export { AlertComponent } from './alert.component';
+export { BadgeComponent } from './badge.component';
 export { ButtonComponent } from './button.component';
 export { CheckboxComponent } from './checkbox.component';
 export { DatePickerComponent } from './date-picker.component';
@@ -8,5 +10,7 @@ export { PageHeaderComponent } from './page-header.component';
 export { PaginationComponent } from './pagination.component';
 export { SelectComponent } from './select.component';
 export { TableComponent } from './table.component';
+export type { AlertTone } from './alert.component';
+export type { BadgeTone } from './badge.component';
 export type { ISelectOption } from './select.component';
 export type { ITableColumn } from './table.component';

@@ -10,6 +10,8 @@ import {FacilitiesApi} from '../../../core/facilities.api';
 import {NotificationsApi} from '../../../core/notifications.api';
 import {SessionStore} from '../../../core/session.store';
 import {
+  AlertComponent,
+  BadgeComponent,
   ButtonComponent,
   CheckboxComponent,
   DatePickerComponent,
@@ -21,6 +23,7 @@ import {
   SelectComponent,
   TableComponent,
 } from '../../../shared/ui';
+import { bookingStatusTone } from '../../../shared/ui/status-tone';
 import {
   BOOKING_COLUMNS,
   END_HOURS,
@@ -62,6 +65,8 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
 @Component({
   selector: 'book-space-bookings-table',
   imports: [
+    AlertComponent,
+    BadgeComponent,
     ButtonComponent,
     CheckboxComponent,
     DatePickerComponent,
@@ -151,7 +156,11 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
                     <tr>
                       <td>{{ slot.dayLabel }}</td>
                       <td>{{ slot.hoursLabel }}</td>
-                      <td>{{ slot.statusLabel }}</td>
+                      <td>
+                        <book-space-badge [tone]="bookingStatusTone(slot.status)">
+                          {{ slot.statusLabel }}
+                        </book-space-badge>
+                      </td>
                       <td>{{ slot.participants ?? dash }}</td>
                       <td>
                         @if (slot.resolved) {
@@ -228,21 +237,23 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         }
 
         @if (notifySuccess(); as message) {
-          <p class="bs-bookings__notify" role="status">{{ message }}</p>
+          <book-space-alert tone="success">{{ message }}</book-space-alert>
         }
         @if (notifyError(); as message) {
-          <p class="bs-bookings__notify bs-bookings__notify--error" role="alert">{{ message }}</p>
+          <book-space-alert tone="danger">{{ message }}</book-space-alert>
         }
       }
 
       @if (approvalWarning(); as warning) {
-        <section class="bs-bookings__warning" role="alert">
-          <p>{{ warning }}</p>
-          <book-space-button variant="primary" (pressed)="confirmApproval()">
-            {{ 'bookings.approveAnyway' | translate }}
-          </book-space-button>
-          <book-space-button variant="secondary" (pressed)="cancelApproval()">{{ 'common.cancel' | translate }}</book-space-button>
-        </section>
+        <book-space-alert tone="warning">
+          <p class="bs-bookings__warning-text">{{ warning }}</p>
+          <div class="bs-modal__actions">
+            <book-space-button variant="primary" (pressed)="confirmApproval()">
+              {{ 'bookings.approveAnyway' | translate }}
+            </book-space-button>
+            <book-space-button variant="secondary" (pressed)="cancelApproval()">{{ 'common.cancel' | translate }}</book-space-button>
+          </div>
+        </book-space-alert>
       }
 
       <book-space-modal
@@ -381,17 +392,8 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         color: var(--bs-color-danger);
         font-weight: 600;
       }
-      .bs-bookings__notify {
-        color: var(--bs-color-success);
-      }
-      .bs-bookings__notify--error {
-        color: var(--bs-color-danger);
-      }
-      .bs-bookings__warning {
-        border: 1px solid var(--bs-color-border);
-        border-radius: 6px;
-        padding: 1rem;
-        margin-top: 1rem;
+      .bs-bookings__warning-text {
+        margin: 0;
       }
     `,
   ],
@@ -404,6 +406,7 @@ export class BookingsTableComponent {
 
   private readonly t = injectTranslate();
   readonly dash = this.t('common.dash');
+  readonly bookingStatusTone = bookingStatusTone;
   readonly columns = BOOKING_COLUMNS;
   readonly statusOptions = STATUS_OPTIONS;
   readonly pageSizeOptions: ISelectOption[] = PAGE_SIZES.map((size) => ({

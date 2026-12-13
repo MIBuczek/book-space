@@ -5,6 +5,8 @@ import * as kit from './index';
 describe('UI kit barrel', () => {
   it('exports every kit control', () => {
     expect(Object.keys(kit).sort()).toEqual([
+      'AlertComponent',
+      'BadgeComponent',
       'ButtonComponent',
       'CheckboxComponent',
       'DatePickerComponent',
