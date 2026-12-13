@@ -113,6 +113,17 @@ textarea {
 }
 
 /*
+ * On the midnight banner the emerald ring is 2.76:1 against its own background — below the 3:1
+ * a focus indicator needs (WCAG 1.4.11). `--bs-color-focus-inverse` is the same brand green at
+ * 7.85:1 (#220). The rule is global because the banner's controls live inside child components
+ * (`book-space-button`, `book-space-language-switch`), so the banner's view-scoped styles cannot
+ * reach them — the same encapsulation reason `.bs-modal__actions` is declared here.
+ */
+.bs-banner :focus-visible {
+  outline-color: var(--bs-color-focus-inverse);
+}
+
+/*
  * The action row a dialog caller projects into `book-space-modal`. It is the caller's node,
  * so the modal's view-scoped styles cannot reach it; the rule lives here for the same reason
  * the focus ring does.

@@ -2,7 +2,9 @@
  * Design tokens for the UI (003 #209) and the self-hosted Inter face (003 #210).
  *
  * The palette follows the ServiceNow/Horizon public brand values: the brand green #62D84E,
- * the midnight #032D42, the emerald #0F7B5F and the sage #81B5A1, over a neutral ramp. The
+ * the midnight #032D42 and the emerald #0F7B5F over a neutral ramp. The fourth brand value, the
+ * sage #81B5A1, is *not* here: it measured 2.32:1 on white, and nothing used it (#220). A token
+ * nobody uses is a token somebody will reach for, and this one cannot carry text. The
  * tokens are CSS custom properties so a component reads a semantic name (`--bs-color-text`)
  * rather than a hex, and a future theme (the dark Horizon variant) is a value change here.
  *
@@ -52,7 +54,6 @@
   --bs-color-brand: #62d84e;
   --bs-color-midnight: #032d42;
   --bs-color-emerald: #0f7b5f;
-  --bs-color-sage: #81b5a1;
   --bs-color-white: #ffffff;
   --bs-color-gray-50: #f5f5f5;
   --bs-color-gray-100: #f0f0f0;

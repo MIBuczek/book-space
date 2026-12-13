@@ -223,7 +223,9 @@ import {cityOptions as buildCityOptions} from '../../../core/city-options';
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        border: 1px solid var(--bs-color-border);
+        /* A box around controls is a control boundary, so it takes the 3.36:1 colour rather than
+           the 1.41:1 hairline the table rules use (#220, WCAG 1.4.11). */
+        border: 1px solid var(--bs-color-border-strong);
         border-radius: 4px;
         padding: 0.5rem 0.75rem;
       }

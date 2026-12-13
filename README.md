@@ -451,6 +451,7 @@ DNS control wants.
 | `infra/bicep`                        | Azure infrastructure as code (VNet, App Services, DocumentDB)  |
 | `infra/scripts`                      | The `ensure-collections` deployment tool (003 T116)           |
 | `docs/operations.md`                 | Backup cadence, retention, RPO/RTO and the legacy cut-over    |
+| `docs/ui-style-guide.md`             | Tokens, type scale, components, contrast audit and do/don't    |
 | `specs/001-booking-platform-rewrite` | Specification, plan and task backlog for the rewrite          |
 | `specs/002-dependency-modernization` | Specification and plan for the toolchain upgrade              |
 | `specs/003-azure-deployment`         | Specification, plan and contracts for the Azure deployment    |
@@ -474,6 +475,8 @@ icon set is proprietary, so it is a design reference only, never a source.
   the MongoDB collections and indexes.
 - [`docs/operations.md`](docs/operations.md) — the operations runbook: backup cadence, restore
   procedure, archived-booking retention, RPO/RTO and the cut-over that retires the legacy system.
+- [`docs/ui-style-guide.md`](docs/ui-style-guide.md) — the published style guide: the colour and
+  type tokens, the component rules, the measured contrast audit and the do/don't list.
 - [`specs/002-dependency-modernization`](specs/002-dependency-modernization) —
   the toolchain-upgrade specification and plan.
 - [`specs/004-internationalisation`](specs/004-internationalisation) — the i18n and de-branding

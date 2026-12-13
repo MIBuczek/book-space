@@ -31,4 +31,16 @@ describe('AppComponent', () => {
     expect(element.querySelector('book-space-footer')).not.toBeNull();
     expect(element.querySelector('book-space-cookie-notice')).not.toBeNull();
   });
+
+  it('wraps the routed content in a main landmark', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    const main = (fixture.nativeElement as HTMLElement).querySelector('main');
+
+    // Every routed page relies on this: a screen is audited on its own (see the sign-in spec),
+    // and a screen with no landmark of its own is only correct because the shell supplies one.
+    expect(main).not.toBeNull();
+    expect(main?.querySelector('router-outlet')).not.toBeNull();
+  });
 });
