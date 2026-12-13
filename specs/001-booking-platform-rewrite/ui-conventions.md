@@ -440,6 +440,14 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+`ButtonComponent` carries the five Horizon variants (#212): `primary` (the page's main action),
+`secondary` (the alternative beside it), `tertiary` (a low-emphasis action — a reset, a row
+action), `accent` (the brand-green highlight with midnight text) and `danger`. Every shade is a
+token; a variant is a semantic name, never a hex. `iconOnly` squares the padding for a glyph-only
+control and `label` supplies its accessible name — the two belong together, because a glyph-only
+button has no text to name it. The focus ring is the global tokenised `:focus-visible` rule in
+`styles.scss`, not a per-component copy.
+
 ## Stale references to fix
 
 `specs/001-booking-platform-rewrite/plan.md` still describes the pre-002 stack:

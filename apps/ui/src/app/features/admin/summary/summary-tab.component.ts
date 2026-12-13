@@ -93,7 +93,7 @@ const thisMonth = (): Date => {
         <book-space-button [disabled]="!canGenerate()" (pressed)="generate()">
           {{ 'summary.generate' | translate }}
         </book-space-button>
-        <book-space-button variant="secondary" (pressed)="clear()">{{ 'summary.clear' | translate }}</book-space-button>
+        <book-space-button variant="tertiary" (pressed)="clear()">{{ 'summary.clear' | translate }}</book-space-button>
         <book-space-button variant="secondary" [disabled]="!canGenerate()" (pressed)="downloadAllCsv()">
           {{ 'summary.downloadAll' | translate }}
         </book-space-button>
