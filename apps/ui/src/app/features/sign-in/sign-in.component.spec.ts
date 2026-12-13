@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { axe } from 'jest-axe';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -38,6 +39,28 @@ describe('SignInComponent', () => {
     fixture.detectChanges();
     return fixture;
   };
+
+  it('has no axe violation', async () => {
+    const fixture = render();
+    // A screen-level audit on top of `a11y.spec.ts`'s page audit: the sign-in form is the one
+    // surface every user meets, and its labels are the failure this catches (see the note there
+    // on why the fixture has to be in the document and why contrast is the token spec's job).
+    document.documentElement.lang = 'pl';
+    document.title = 'Book Space';
+    // The shell wraps the routed content in `<main>` (`app.component.spec.ts` asserts it), so the
+    // audit reproduces that structure — without it the `region` rule fires on a page that is
+    // correct in production.
+    const main = document.createElement('main');
+    main.append(fixture.nativeElement);
+    document.body.append(main);
+
+    const results = await axe(document.body, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    fixture.nativeElement.remove();
+
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  });
 
   const fill = (
     fixture: ReturnType<typeof TestBed.createComponent<SignInComponent>>,

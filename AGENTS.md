@@ -1382,6 +1382,48 @@ Three things that are easy to get wrong:
   report node is `.bs-card.bs-printable`, so the card's padding, border and shadow are the
   screen's; the print block strips them.
 
+## Accessibility, contrast and the style guide (#220)
+
+- **The audit is a spec, not a page.** `apps/ui/src/app/contrast.spec.ts` resolves every `var()`
+  alias in `_tokens.scss`, computes the WCAG 2.1 ratio for each pair the UI actually paints, and
+  asserts 4.5:1 for text and 3:1 for a boundary or a focus indicator. A colour decision is
+  therefore testable, and a palette change that breaks AA fails the build rather than a review.
+- **The guide's numbers are checked against the palette.** `docs/ui-style-guide.md` carries the
+  audit table, and the spec re-reads it: a row whose ratio, label or token pair no longer matches
+  the measurement fails. A published audit that drifts is worse than none, and this is the only
+  mechanism that keeps a markdown table honest.
+- **A colour token nothing reads fails the spec.** The unused-token check is how the sage
+  `#81B5A1` was caught: 2.32:1 on white, referenced by no rule, sitting in the palette for the
+  next reader to reach for. It is removed. Do not add a palette value "for later" — add it with
+  the rule that uses it, or the spec fails.
+- **`--bs-color-border` is a separator; `--bs-color-border-strong` is a control boundary.** The
+  hairline measures 1.41:1 on white, which is fine for a table rule and a failure for anything a
+  user has to find and click (WCAG 1.4.11 wants 3:1; the strong grey is 3.36:1). The facility
+  sizes box and the users assignment box were drawn with the hairline until #220.
+- **The focus ring is global and inverse on midnight.** `:focus-visible` in `styles.scss` draws
+  2px at a 2px offset for every control. On the banner the emerald ring is 2.76:1 against the
+  background — below the 3:1 a focus indicator needs — so `.bs-banner :focus-visible` switches to
+  `--bs-color-focus-inverse` (7.85:1). That rule has to be global: the banner's controls live
+  inside `book-space-button` and `book-space-language-switch`, so its view-scoped styles cannot
+  reach them. Inside a scroll container (the admin tab bar, #219) the ring must be drawn with a
+  *negative* offset, or the container clips it at the first and last item.
+- **`outline: none` is banned, and the spec says so.** A control that removes the ring is the way
+  a focus indicator gets lost, and it is invisible in a screenshot.
+- **`jest-axe` audits the rendered page, and two things make it real.** The fixture is appended to
+  `document.body` — a detached subtree is a subtree whose rules mostly do not apply — and the
+  modal is audited in a second run, because while a modal dialog is open axe correctly treats
+  everything outside it as hidden, so one run cannot cover both the page and the dialog. Both were
+  verified by rendering a deliberately unlabelled input and watching the right run fail; the first
+  version of the spec passed with it in place, which is the failure mode to check for whenever an
+  axe assertion is added.
+- **`color-contrast` is disabled in the axe run, on purpose.** jsdom does not paint, so axe
+  reports the rule as *incomplete* rather than passing it; leaving it enabled would claim a check
+  that cannot fail. Contrast is the token spec's job. Do not "fix" a green a11y run by adding
+  rules to the disabled list — that list has exactly one entry and it has a reason.
+- **The brand green does not carry text.** `#62D84E` is 1.71:1 on white. It is a background (the
+  accent button, with midnight text at 7.85:1) and a link colour on midnight (7.85:1), never a
+  foreground on a light surface.
+
 ## Internationalisation and translation (T210–T263)
 
 The copy is **runtime data**, not a compiled-in catalogue: `apps/ui/src/assets/i18n/pl.json`

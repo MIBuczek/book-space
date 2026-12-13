@@ -94,7 +94,10 @@ import { visibleAdminTabs } from '../../shell/navigation';
       }
       .bs-admin__tabs a:focus-visible {
         outline: 2px solid var(--bs-color-focus);
-        outline-offset: 2px;
+        /* Inward: the tab list scrolls sideways (#219), so an outward ring is clipped by the
+           scroll container at the first and last tab — a ring nobody can see on the tab the
+           keyboard user is on (#220). */
+        outline-offset: -2px;
       }
       .bs-admin__tabs a.active {
         border-bottom-color: var(--bs-color-primary);

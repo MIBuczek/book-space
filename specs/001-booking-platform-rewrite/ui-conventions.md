@@ -329,6 +329,12 @@ Required, not optional — `spec.md` FR-039 and NFR-006:
 - Interactive elements are real `<button>`/`<a>`, keyboard reachable, visible focus.
 - Modal focus is trapped and returns to the trigger on close.
 
+The measurements behind those rules — the palette's contrast ratios, the focus-ring colours and
+the type scale — are published in [`docs/ui-style-guide.md`](../../docs/ui-style-guide.md), and
+three specs enforce them: `contrast.spec.ts` (the palette against WCAG AA), `a11y.spec.ts` (axe
+over the rendered kit, page and dialog) and `no-hardcoded-copy.spec.ts` (the catalogue). A change
+that contradicts the guide fails CI rather than the guide quietly becoming wrong.
+
 ## Translation catalogue (T061, T210–T240, NFR-005, FR-001–FR-013)
 
 NFR-005 required all user-facing copy to be Polish and centralised so it could be translated
