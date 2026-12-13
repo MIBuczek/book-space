@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CookieNoticeStore } from '../../core/cookie-notice.store';
+import { ButtonComponent } from '../../shared/ui';
 import { TenantStore } from '../../core/tenant.store';
 
 /**
@@ -18,7 +19,7 @@ import { TenantStore } from '../../core/tenant.store';
  */
 @Component({
   selector: 'book-space-cookie-notice',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, ButtonComponent],
   template: `
     @if (!cookies.acknowledged()) {
       <aside class="bs-cookies" [attr.aria-label]="'cookieNotice.ariaLabel' | translate">
@@ -31,9 +32,9 @@ import { TenantStore } from '../../core/tenant.store';
             }}</a>
           }
         </p>
-        <button type="button" class="bs-cookies__accept" (click)="cookies.acknowledge()">
+        <book-space-button variant="accent" (pressed)="cookies.acknowledge()">
           {{ 'cookieNotice.accept' | translate }}
-        </button>
+        </book-space-button>
       </aside>
     }
   `,
@@ -46,30 +47,24 @@ import { TenantStore } from '../../core/tenant.store';
         z-index: 100;
         width: 260px;
         padding: 15px 20px;
-        border-radius: 3px;
-        background: #fff;
-        box-shadow: 0 3px 9px 0 rgb(0 0 0 / 40%);
+        border-radius: var(--bs-radius-sm);
+        background: var(--bs-color-surface);
+        box-shadow: var(--bs-elevation-3);
       }
       .bs-cookies__header {
         margin: 5px 0 0;
-        font-size: 24px;
-        font-weight: 400;
+        font-size: var(--bs-font-size-24);
+        font-weight: var(--bs-font-weight-regular);
       }
       .bs-cookies__text {
         margin: 0;
-        color: #444;
-        font-size: 14px;
+        color: var(--bs-color-text-muted);
+        font-size: var(--bs-font-size-14);
         line-height: 1.4;
       }
-      .bs-cookies__accept {
-        margin-top: 0.75rem;
-        padding: 0.4rem 0.9rem;
-        border: none;
-        border-radius: 3px;
-        background: #2f6f3e;
-        color: #fff;
-        font: inherit;
-        cursor: pointer;
+      .bs-cookies book-space-button {
+        display: block;
+        margin-top: var(--bs-space-3);
       }
     `,
   ],

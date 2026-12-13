@@ -302,6 +302,18 @@ switching the project to npm or pnpm: `yarn.lock` v1 is not readable by them, an
   or use `fixture.componentRef.setInput(...)`. `ModalComponent`'s spec hit exactly this: the
   open/close `effect` looked broken and was not. The same trap is why `test-setup.ts` calls
   `setupZonelessTestEnv()`, not `setupZoneTestEnv()`.
+- **A spec of a kit control should drive it with `componentRef.setInput`, not through a host.**
+  The button spec's first version wrapped the component in a host whose template was
+  `[iconOnly]="iconOnly"` with a plain field, then set the field and called `detectChanges()`;
+  the input never changed, so the icon-only assertion failed while the component was correct —
+  the bullet above with the roles reversed (there the *child's* input was the problem, here the
+  host's binding into it). `TestBed.createComponent(ButtonComponent)` plus
+  `fixture.componentRef.setInput('variant', …)` is both shorter and immune to it, and a `pressed`
+  emission is observed by subscribing to the output rather than accumulating it on a host field.
+- **A jsdom click does not honour `disabled`, so a "does not emit" assertion cannot be made.**
+  The button spec asserts the `disabled` attribute; the platform suppressing the activation is
+  the browser's job and jsdom dispatches the event anyway. An assertion that the output did not
+  fire fails for the environment's reason, not the component's.
 - **jsdom does not implement `HTMLDialogElement.showModal`/`close`.** `ModalComponent` is built
   on the native `<dialog>` for the focus trapping and inertness it gives free, so the gap is in
   the environment, not the component. `test-setup.ts` installs the two methods when they are
@@ -903,6 +915,18 @@ Three things that are easy to get wrong:
   first time the heading changes. It takes a key rather than text so a language switch re-renders
   it with no subscription, and `subtitle` defaults to `''` — the empty string is what the `@if`
   tests, so a tab with no subtitle renders no empty element.
+- **The kit button has five variants and an icon-only shape (#212).** `primary`, `secondary`,
+  `tertiary`, `accent` and `danger`, each a class over the token layer — `accent` is the brand
+  green with midnight text, and its `--bs-color-accent-hover` is the one palette value #212
+  added, because the brand green had no darker sibling and `filter` on hover would have been a
+  second shading technique beside the primary/danger tokens. `tertiary` is the low-emphasis
+  action: the summary tab's "Wyczyść" is one, because a reset beside "Pobierz CSV" should not
+  compete with it. `iconOnly` squares the padding and `label` is its accessible name; no surface
+  passes `iconOnly` yet — the app ships no icon set, and a text glyph in a square would be worse
+  than the labelled button it replaced — so the spec is what keeps the variant honest until a
+  screen brings icons. The cookie notice's accept button was the last ad-hoc one (its own
+  `#2f6f3e`/`#fff`, its own radius): it is `variant="accent"` now, and the panel around it reads
+  tokens instead of hexes.
 - **A `ResourceRef` has `status()`/`isLoading()`, not `isError()`.** `isError` is a private
   field on `BaseWritableResource`, so `bookingsResource.isError()` compiles in a spec but fails
   `nx build` with TS2551 (`Property 'isError' does not exist`). Read the error state as
