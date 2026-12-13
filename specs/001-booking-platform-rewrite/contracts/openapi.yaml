@@ -728,6 +728,50 @@ paths:
         '422':
           description: Missing or inverted range, or a malformed month
 
+  /reporting/summary.pdf:
+    get:
+      tags: [reporting]
+      summary: PDF report of one client's summary (office or administrator)
+      description: >
+        The same view model as `GET /reporting/summary` and `GET /reporting/summary.csv`, rendered
+        server-side (FR-030, #199): the labels come from the CSV column contract and the values
+        from the shared report vocabulary, so the three artefacts cannot disagree. The PDF embeds
+        its font, so the Polish diacritics survive; the filename is fixed rather than derived from
+        the request, because a caller-influenced response header is an injection surface.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: clientId
+          in: query
+          required: true
+          schema: {type: string}
+        - name: fromMonth
+          in: query
+          schema: {type: string, format: date}
+        - name: toMonth
+          in: query
+          schema: {type: string, format: date}
+        - name: fromTheBeginning
+          in: query
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: The report as a PDF file
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+              description: '`attachment; filename="summary.pdf"`'
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Missing client, missing/inverted range, or a malformed month
+
   /notifications/booking:
     post:
       tags: [notifications]

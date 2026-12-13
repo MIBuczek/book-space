@@ -39,6 +39,17 @@ describe('ReportExport', () => {
       const blob = createObjectURL.mock.calls[0][0] as Blob;
       expect(blob.type).toBe('text/csv;charset=utf-8');
     });
+
+    it('saves a blob as it arrived rather than relabelling it as CSV', () => {
+      const createObjectURL = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+      jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const pdf = new Blob(['%PDF-1.7'], {type: 'application/pdf'});
+
+      service.download('klub (03.2026).pdf', pdf);
+
+      expect(createObjectURL).toHaveBeenCalledWith(pdf);
+      expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('application/pdf');
+    });
   });
 
   describe('print', () => {

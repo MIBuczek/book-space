@@ -23,12 +23,13 @@ const setIfPresent = (
 };
 
 /**
- * The reporting reads and the CSV export (FR-027–FR-029).
+ * The reporting reads and the two exports (FR-027–FR-030).
  *
  * `GET /reporting/summary` answers the per-client, per-city summary; `GET /reporting/summary.csv`
- * answers the CSV. One route serves both exports — a `clientId` exports one client, omitting it
- * exports every client with accepted bookings in range — so the service exposes `summary` and
- * `summaryCsv`, and the CSV method takes the same query the summary does.
+ * answers the CSV, and `GET /reporting/summary.pdf` the PDF (#199). One route serves both CSV
+ * cases — a `clientId` exports one client, omitting it exports every client with accepted
+ * bookings in range — so `summaryCsv` takes the same query the summary does. The PDF requires a
+ * client, matching the summary read.
  *
  * The CSV is fetched as text, not as a Blob: the server already sends the `\uFEFF` BOM and the
  * CRLF line endings as part of the body, so a Blob round-trip would only re-wrap bytes the
@@ -58,6 +59,21 @@ export class ReportingApi {
     return this.http.get('/api/reporting/summary.csv', {
       params: this.params(query),
       responseType: 'text',
+    });
+  }
+
+  /**
+   * The server-generated PDF for one client (#199, FR-030).
+   *
+   * `responseType: 'blob'` is what keeps the bytes intact: the response is a PDF, and reading it
+   * as text would decode it through the UTF-8 decoder and corrupt it. The server sets the
+   * content type and the filename; the tab supplies the download name the same way it does for
+   * the CSV.
+   */
+  summaryPdf(query: ISummaryQuery): Observable<Blob> {
+    return this.http.get('/api/reporting/summary.pdf', {
+      params: this.params(query),
+      responseType: 'blob',
     });
   }
 

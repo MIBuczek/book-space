@@ -253,9 +253,44 @@ describe('SummaryTabComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    button(fixture, 'Wyświetl szczegóły [.pdf]').click();
+    button(fixture, 'Drukuj raport').click();
 
     expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads the server-generated PDF under the CSV name with a .pdf extension', async () => {
+    const fixture = await render();
+    const download = jest.spyOn(exportService, 'download').mockImplementation(() => undefined);
+    selectClient(fixture, 'c1');
+    button(fixture, 'Generuj podsumowanie').click();
+    fixture.detectChanges();
+    httpMock.expectOne((candidate) => candidate.url === '/api/reporting/summary').flush(summary());
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    button(fixture, 'Pobierz raport [.pdf]').click();
+    fixture.detectChanges();
+
+    const request = httpMock.expectOne((candidate) => candidate.url === '/api/reporting/summary.pdf');
+    // The document is the server's: the tab sends the same client and period the summary used.
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('clientId')).toBe('c1');
+    expect(request.request.responseType).toBe('blob');
+    const pdf = new Blob(['%PDF-1.7'], {type: 'application/pdf'});
+    request.flush(pdf);
+
+    expect(download).toHaveBeenCalledWith(expect.stringMatching(/\.pdf$/), pdf);
+    expect(download.mock.calls[0][0]).toContain('klub sportowy');
+  });
+
+  it('does nothing when asked for the PDF with no summary', async () => {
+    const fixture = await render();
+    const download = jest.spyOn(exportService, 'download');
+
+    fixture.componentInstance.downloadPdf();
+
+    expect(download).not.toHaveBeenCalled();
+    httpMock.expectNone((candidate) => candidate.url === '/api/reporting/summary.pdf');
   });
 
   it('clears the selection back to the initial state', async () => {

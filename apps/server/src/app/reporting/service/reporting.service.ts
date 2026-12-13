@@ -8,6 +8,8 @@ import {IClientSummary, TCSVRow} from '@models/reporting.model';
 import {ISummaryBooking, summariseClient} from '../summary/summary';
 import {resolveSummaryRange} from '../summary/range';
 import {clientCsvRows, toCsv} from '../csv/csv';
+import {buildReportDocument} from '../pdf/report-document';
+import {renderReportPdf} from '../pdf/report-pdf';
 import {errorMessage, errorStatus} from '../../utility/http-error';
 
 /** The range query shared by the summary and the CSV, already parsed by the DTO. */
@@ -77,6 +79,21 @@ export class ReportingService {
       rows.push(...clientCsvRows(client, bookings, range));
     }
     return toCsv(rows);
+  }
+
+  /**
+   * The PDF for one client (#199, FR-030).
+   *
+   * The content is the summary's own view model — `summariseClient` runs here exactly as it does
+   * for `GET /reporting/summary` — so the document, the on-screen report and the CSV cannot
+   * describe the same period differently. A `clientId` is required, matching the summary read: a
+   * "PDF of every client" would be a different document, and the issue's contract is the summary.
+   */
+  async pdf(request: IReportRequest): Promise<Uint8Array<ArrayBuffer>> {
+    const range = this.resolveRange(request);
+    const client = await this.requireClient(request.clientId);
+    const bookings = await this.acceptedBookingsForClient(client._id);
+    return renderReportPdf(buildReportDocument(summariseClient(client, bookings, range), range));
   }
 
   private resolveRange(request: IReportRequest) {

@@ -401,7 +401,7 @@
     "reportTitle": "Raport najmów za okres",
     "empty": "Aby zobaczyć podsumowanie, wybierz klienta oraz miesiąc.",
     "downloadClient": "Pobierz plik [.csv]",
-    "print": "Wyświetl szczegóły [.pdf]",
+    "print": "Drukuj raport",
     "booking": {
       "building": "Budynek",
       "size": "Wynajmowana powierzchnia",
@@ -438,7 +438,8 @@
     "csvFilename": {
       "clientFallback": "Raport clienta.csv",
       "all": "Wszyscy klienci"
-    }
+    },
+    "downloadPdf": "Pobierz raport [.pdf]"
   },
   "signIn": {
     "title": "Zaloguj się",
