@@ -871,6 +871,38 @@ Three things that are easy to get wrong:
   tabs. The spec asserts exactly one link is current after navigating and that it is the routed
   one; it needs `await fixture.whenStable()` after `navigateByUrl`, because the active state is
   applied after the navigation promise resolves.
+- **A component reads a token, never a hex (003 #209/#210).** `apps/ui/src/styles/_tokens.scss` is
+  the palette, the type scale, the 4px spacing ramp, the radius and the elevation; `styles.scss`
+  `@use`s it. A new value goes there, and a component asks for the semantic name
+  (`--bs-color-primary`, `--bs-space-4`) rather than the literal — the same single-source rule the
+  shared types follow, and the reason the shell's restyle (#211) added exactly one token rather
+  than a second palette: `--bs-banner-height`, because the banner's `min-height` and the mobile
+  drawer's `top` offset have to be the same number and two components holding it separately is
+  how they drift apart.
+- **The shell is a banner plus a sidebar, and the drawer state lives in `NavComponent` (#211).**
+  `NavComponent` is the frame: it renders `<book-space-banner>` (the midnight bar — brand, drawer
+  toggle, language switch, session controls) over `<book-space-sidebar>` (the public links and the
+  capability-derived admin tabs) and projects the routed page between them. The drawer state is
+  held once, in the frame, because the toggle is in the banner and the panel is in the sidebar;
+  it is closed on `NavigationEnd` — not `NavigationStart`, so a navigation a guard refuses does
+  not close it — because a drawer left open over the page the user just asked for is the usual
+  failure of this pattern. Below 960px the sidebar is an off-canvas drawer and `open` slides it
+  in; from 960px up the stylesheet makes it static and the toggle is hidden, so `open` has no
+  visual effect and the state is still the single source. `AppComponent` keeps owning the
+  `router-outlet`, so the navigation stays a shell around the page rather than a route.
+- **The e2e page objects name the shell's classes, so a restyle edits them in the same commit.**
+  `apps/ui-e2e/src/support/app.po.ts` reaches the shell through `.bs-banner__session`,
+  `.bs-banner__user` and `.bs-sidebar__public`/`.bs-sidebar__admin`, and the sidebar's two lists
+  carry those two extra classes for exactly that reason: "Kalendarz" is a public link *and* the
+  first admin tab, so an unscoped `.bs-sidebar a` lookup would resolve to whichever came first.
+  `nx test ui` says nothing about it — `ui-e2e` is a separate project — so grep the page objects
+  when a shell class is renamed (the same trap as a catalogue rename).
+- **Every admin tab opens with `PageHeaderComponent`, and its `title` is a catalogue key.** The
+  header owns the heading layout and projects the tab's action, the way `ModalComponent` owns the
+  chrome and projects its body; a tab that renders its own `<h1>` drifts from the others the
+  first time the heading changes. It takes a key rather than text so a language switch re-renders
+  it with no subscription, and `subtitle` defaults to `''` — the empty string is what the `@if`
+  tests, so a tab with no subtitle renders no empty element.
 - **A `ResourceRef` has `status()`/`isLoading()`, not `isError()`.** `isError` is a private
   field on `BaseWritableResource`, so `bookingsResource.isError()` compiles in a spec but fails
   `nx build` with TS2551 (`Property 'isError' does not exist`). Read the error state as

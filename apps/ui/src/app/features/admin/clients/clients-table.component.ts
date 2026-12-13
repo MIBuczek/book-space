@@ -15,6 +15,7 @@ import {
   InputComponent,
   ModalComponent,
   PaginationComponent,
+  PageHeaderComponent,
   SelectComponent,
   TableComponent,
 } from '../../../shared/ui';
@@ -56,6 +57,7 @@ import type {IClientFormValue, TClientFieldErrors} from './clients-table';
     CheckboxComponent,
     InputComponent,
     ModalComponent,
+    PageHeaderComponent,
     PaginationComponent,
     SelectComponent,
     TableComponent,
@@ -63,7 +65,7 @@ import type {IClientFormValue, TClientFieldErrors} from './clients-table';
   ],
   template: `
     <section class="bs-page">
-      <h1>{{ 'clients.title' | translate }}</h1>
+      <book-space-page-header [title]="'clients.title'" />
 
       <div class="bs-clients__controls">
         <book-space-input

@@ -22,7 +22,8 @@
     "admin": "Administracja",
     "signIn": "Zaloguj",
     "signOut": "Wyloguj",
-    "language": "Język"
+    "language": "Język",
+    "menu": "Menu"
   },
   "footer": {
     "ariaLabel": "Informacje",

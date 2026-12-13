@@ -17,6 +17,7 @@ import {
   InputComponent,
   ModalComponent,
   PaginationComponent,
+  PageHeaderComponent,
   SelectComponent,
   TableComponent,
 } from '../../../shared/ui';
@@ -66,6 +67,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
     DatePickerComponent,
     InputComponent,
     ModalComponent,
+    PageHeaderComponent,
     PaginationComponent,
     SelectComponent,
     TableComponent,
@@ -73,7 +75,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
   ],
   template: `
     <section class="bs-page">
-      <h1>{{ 'bookings.title' | translate }}</h1>
+      <book-space-page-header [title]="'bookings.title'" />
 
       <div class="bs-bookings__controls">
         <book-space-select

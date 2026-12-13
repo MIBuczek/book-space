@@ -22,7 +22,8 @@
     "admin": "Administration",
     "signIn": "Sign in",
     "signOut": "Sign out",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu"
   },
   "footer": {
     "ariaLabel": "Information",
