@@ -49,29 +49,51 @@ import { visibleAdminTabs } from '../../shell/navigation';
   styles: [
     `
       .bs-admin {
-        padding: 1.5rem;
+        padding: var(--bs-space-6);
       }
+      /*
+        The bar owns the rule and each tab owns a 2px indicator. The list is pulled down by a
+        pixel so the indicator sits *on* the rule instead of above it — otherwise an active tab
+        reads as a 2px stripe floating over a 1px line, which is the detail that makes a tab bar
+        look unfinished.
+      */
       .bs-admin__tabs {
         display: flex;
-        align-items: center;
-        gap: 1rem;
+        align-items: flex-end;
+        gap: var(--bs-space-4);
         border-bottom: 1px solid var(--bs-color-border);
-        padding-bottom: 0.5rem;
-        margin-bottom: 1rem;
+        margin-bottom: var(--bs-space-4);
       }
       .bs-admin__tabs ul {
         display: flex;
-        gap: 1rem;
+        gap: var(--bs-space-1);
         list-style: none;
-        margin: 0;
+        margin: 0 0 -1px;
         padding: 0;
       }
+      .bs-admin__tabs a {
+        display: inline-block;
+        padding: var(--bs-space-2) var(--bs-space-3);
+        border-bottom: 2px solid transparent;
+        color: var(--bs-color-text);
+        font-weight: var(--bs-font-weight-medium);
+        text-decoration: none;
+      }
+      .bs-admin__tabs a:hover {
+        border-bottom-color: var(--bs-color-gray-300);
+      }
+      .bs-admin__tabs a:focus-visible {
+        outline: 2px solid var(--bs-color-focus);
+        outline-offset: 2px;
+      }
       .bs-admin__tabs a.active {
-        font-weight: 700;
+        border-bottom-color: var(--bs-color-primary);
         color: var(--bs-color-primary);
+        font-weight: var(--bs-font-weight-semibold);
       }
       .bs-admin__tabs book-space-button {
         margin-left: auto;
+        align-self: center;
       }
     `,
   ],

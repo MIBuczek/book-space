@@ -73,7 +73,7 @@ const PASSWORD_MAX = 30;
         gap: 0.75rem;
       }
       .bs-sign-in__error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
     `,
   ],

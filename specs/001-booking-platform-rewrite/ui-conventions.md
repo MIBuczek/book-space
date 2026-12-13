@@ -440,6 +440,11 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+The admin tab bar (#216) is an underline bar: the bar owns the 1px rule, each tab owns a 2px
+bottom border that becomes `--bs-color-primary` when current, and the list is pulled down a pixel
+so the indicator sits on the rule. `aria-current="page"` is the state; the `active` class is its
+visual carrier and the spec asserts both name the same tab.
+
 `.bs-card` (in `styles.scss`) is the one panel surface (#215) — white, 8px radius, a gray-200
 border, `--bs-elevation-1`, 16/24 padding — used by the calendar body and details, the booking
 form, the three contact blocks and the printable report. A feature adds the class and keeps only

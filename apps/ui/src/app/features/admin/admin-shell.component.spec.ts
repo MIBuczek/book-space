@@ -89,6 +89,19 @@ describe('AdminShellComponent', () => {
     // colour change, which is the "state conveyed by colour only" defect NFR-006 names.
     expect(active).toHaveLength(1);
     expect(active[0].textContent?.trim()).toBe('Rezerwacje');
+    // The class is the indicator's carrier, and it follows `aria-current` exactly: one tab
+    // styled as current, the rest not. Two carriers is how a stale tab keeps its underline.
+    const styled = links.filter((a) => a.classList.contains('active'));
+    expect(styled).toHaveLength(1);
+    expect(styled[0]).toBe(active[0]);
+  });
+
+  it('renders the tab bar as a labelled navigation landmark', () => {
+    TestBed.inject(SessionStore).set('token-1', adminUser());
+    const nav = (render().nativeElement as HTMLElement).querySelector('.bs-admin__tabs');
+
+    expect(nav?.tagName).toBe('NAV');
+    expect(nav?.getAttribute('aria-label')).toBe('Sekcje panelu');
   });
 
   it('renders no tabs when the session has no capabilities', () => {
