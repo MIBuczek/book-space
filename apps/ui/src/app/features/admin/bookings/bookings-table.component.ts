@@ -370,25 +370,25 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
       }
       .bs-slots th,
       .bs-slots td {
-        border-bottom: 1px solid #d9d9d9;
+        border-bottom: 1px solid var(--bs-color-border);
         padding: 0.25rem 0.5rem;
         text-align: left;
       }
       .bs-bookings__conflicts {
-        color: #454545;
+        color: var(--bs-color-text-muted);
       }
       .bs-bookings__conflicts--active {
-        color: #a4262c;
+        color: var(--bs-color-danger);
         font-weight: 600;
       }
       .bs-bookings__notify {
-        color: #0b6a0b;
+        color: var(--bs-color-success);
       }
       .bs-bookings__notify--error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
       .bs-bookings__warning {
-        border: 1px solid #d9d9d9;
+        border: 1px solid var(--bs-color-border);
         border-radius: 6px;
         padding: 1rem;
         margin-top: 1rem;

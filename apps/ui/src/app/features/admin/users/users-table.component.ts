@@ -217,13 +217,13 @@ import {cityOptions as buildCityOptions} from '../../../core/city-options';
         margin-bottom: 1rem;
       }
       .bs-users__error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
       .bs-users__assignment {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        border: 1px solid #d0d0d0;
+        border: 1px solid var(--bs-color-border);
         border-radius: 4px;
         padding: 0.5rem 0.75rem;
       }

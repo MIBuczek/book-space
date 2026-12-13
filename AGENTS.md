@@ -955,6 +955,34 @@ Three things that are easy to get wrong:
   `InputComponent` and `SelectComponent` had byte-identical 12-line style blocks before #213; the
   global rules replaced both. When adding a control, style the shared classes instead of copying
   a block into the new component.
+- **The shared table scrolls inside its own wrapper, and the `min-width` floor is what makes
+  360px readable (#214).** `book-space-table` renders `.bs-table__scroll > table`: the wrapper
+  owns `overflow-x: auto` and the table carries `min-width: 32rem`, so a narrow screen scrolls the
+  table rather than squeezing every column to one word per line. Without the floor `overflow-x`
+  never fires — a `width: 100%` table always fits, and the "responsive" wrapper is decoration. The
+  floor is a layout literal, not a token: it is a width, and the token layer holds colour, type,
+  space and radius.
+- **The table's colours are the Horizon list colours, and the header is a background rather than
+  a heavier border.** `thead th` is `--bs-color-surface-muted` (#F0F0F0) with a semibold weight and
+  `white-space: nowrap` (a header is short; wrapping "Akcje" is noise), rows hover on
+  `--bs-color-gray-50` (#F5F5F5), and the rule is `--bs-color-border` (#D9D9D9). The hover rule
+  excludes the details row and the empty row, which carry their own surface — otherwise hovering
+  the table tints the expanded panel and the empty state looks like a row.
+- **The empty state is a row with a class, not a bare cell.** `tr.bs-table__empty` is centred,
+  muted and padded; a caller that projects `rowActions` still gets a `colspan` that covers it, so
+  the message spans the whole table rather than the first column.
+- **The admin tabs' table colours were raw hexes and are now tokens.** `#a4262c` →
+  `--bs-color-danger`, `#0b6a0b`/`#2f6f3e` → `--bs-color-success`, `#d9d9d9`/`#d0d0d0` →
+  `--bs-color-border`, `#454545` → `--bs-color-text-muted` (the last is a hair lighter than the
+  literal; it is the muted-text role the colour was standing in for). A new tab gets its colours
+  from the same set. The four admin tabs are clean now; `booking-request`, `public-calendar` and
+  `sign-in` still carry their own hexes and the rest of the Horizon batch owns them, as does
+  `calendar-events.ts`, whose hexes are a FullCalendar palette in TypeScript rather than CSS.
+- **Pagination is a labelled `nav`, and its buttons are the kit's `secondary` variant.** The
+  `aria-label` comes from the catalogue, the row wraps (`flex-wrap`) so two buttons and a status
+  do not overflow a phone, and the status is muted and one step down in type. It is a landmark
+  rather than a `div` because a screen reader's landmark list is how a keyboard user jumps back to
+  the pager after reading a long table.
 - **A `ResourceRef` has `status()`/`isLoading()`, not `isError()`.** `isError` is a private
   field on `BaseWritableResource`, so `bookingsResource.isError()` compiles in a spec but fails
   `nx build` with TS2551 (`Property 'isError' does not exist`). Read the error state as

@@ -440,6 +440,11 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+`TableComponent` renders `.bs-table__scroll > table` with a `min-width` floor (#214), so a
+narrow screen scrolls the table instead of squeezing it; the header is the muted surface, rows
+hover on the lighter grey, and the empty state is a `bs-table__empty` row. `PaginationComponent`
+is a labelled `nav` built from two `secondary` kit buttons.
+
 Every form control (`InputComponent`, `SelectComponent`, `DatePickerComponent`,
 `MonthPickerComponent`, `CheckboxComponent`) renders the same field chrome (#213): the label
 above the control, a required marker, an optional hint and a `role="alert"` error, with the hint

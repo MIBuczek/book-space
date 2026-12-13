@@ -335,7 +335,7 @@ const SIZE_OPTIONS = SIZES;
         margin-top: 0.75rem;
       }
       .bs-facilities__sizes {
-        border: 1px solid #d0d0d0;
+        border: 1px solid var(--bs-color-border);
         border-radius: 6px;
         padding: 0.5rem 0.75rem;
       }
@@ -354,10 +354,10 @@ const SIZE_OPTIONS = SIZES;
         gap: 0.75rem;
       }
       .bs-facilities__error {
-        color: #a4262c;
+        color: var(--bs-color-danger);
       }
       .bs-facilities__success {
-        color: #2f6f3e;
+        color: var(--bs-color-success);
       }
     `,
   ],

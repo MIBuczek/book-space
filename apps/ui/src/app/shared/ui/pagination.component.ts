@@ -38,7 +38,12 @@ import { ButtonComponent } from './button.component';
       .bs-pagination {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        flex-wrap: wrap;
+        gap: var(--bs-space-3);
+      }
+      .bs-pagination__status {
+        font-size: var(--bs-font-size-14);
+        color: var(--bs-color-text-muted);
       }
     `,
   ],
