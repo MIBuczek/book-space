@@ -440,6 +440,15 @@ control: button, input, select, checkbox, table, modal, pagination, date picker.
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
+Every form control (`InputComponent`, `SelectComponent`, `DatePickerComponent`,
+`MonthPickerComponent`, `CheckboxComponent`) renders the same field chrome (#213): the label
+above the control, a required marker, an optional hint and a `role="alert"` error, with the hint
+and error ids joined into one `aria-describedby` by `fieldDescribedBy`. The rules are the
+`.bs-field*` block in `styles.scss` — one copy for the whole app, so the border, the focus border
+and the invalid border cannot drift between controls. The label wraps its control, which keeps
+`label.querySelector('input')` working for the specs; the hint and error sit outside it so they do
+not join the accessible name.
+
 `ButtonComponent` carries the five Horizon variants (#212): `primary` (the page's main action),
 `secondary` (the alternative beside it), `tertiary` (a low-emphasis action — a reset, a row
 action), `accent` (the brand-green highlight with midnight text) and `danger`. Every shade is a

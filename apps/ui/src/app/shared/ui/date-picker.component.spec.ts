@@ -5,10 +5,22 @@ import { DatePickerComponent } from './date-picker.component';
 
 @Component({
   imports: [DatePickerComponent],
-  template: `<book-space-date-picker label="Start" [value]="value" (valueChange)="onChange($event)" />`,
+  template: `<book-space-date-picker
+    label="Start"
+    [value]="value"
+    [hint]="hint"
+    [error]="error"
+    [required]="required"
+    [disabled]="disabled"
+    (valueChange)="onChange($event)"
+  />`,
 })
 class HostComponent {
   value: Date | null = null;
+  hint = '';
+  error: string | null = null;
+  required = false;
+  disabled = false;
   changed: Date | null = null;
   onChange(value: Date): void {
     this.changed = value;
@@ -44,6 +56,22 @@ describe('DatePickerComponent', () => {
     const changed = fixture.componentInstance.changed as Date;
     expect(changed).not.toBeNull();
     expect(formatFacilityDate(changed)).toBe('2026-03-10');
+  });
+
+  it('carries the field chrome: required marker, hint, error and disabled state', async () => {
+    const fixture = await create();
+    fixture.componentInstance.hint = 'Dzień rezerwacji.';
+    fixture.componentInstance.error = 'Wybierz dzień';
+    fixture.componentInstance.required = true;
+    fixture.componentInstance.disabled = true;
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+
+    expect(input.getAttribute('aria-required')).toBe('true');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe(`${input.id}-hint ${input.id}-error`);
+    expect(input.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.bs-field__required')).not.toBeNull();
   });
 
   it('ignores an empty value', async () => {
