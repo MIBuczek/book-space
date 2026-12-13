@@ -1130,6 +1130,14 @@ Three things that are easy to get wrong:
   status (`clients.deleteConflict`, `users.deactivateConflict`), not by its body. The
   server's sentence is never rendered — a Polish sentence must not travel in a response body, and
   the API must not be asked to produce Polish.
+- **A feature class the e2e page objects select is part of their contract too (#217).** Moving a
+  message from a hand-rolled `<p class="bs-sign-in__error">` to the shared alert deleted the class,
+  and `app.po.ts` still selected it — `public-journey` and `staff-auth` failed with "Expected to
+  find element: `.bs-request__success`", which no unit test can see because `ui-e2e` is a separate
+  project. The page objects now select the shared component (`.bs-alert[data-tone="…"]`), so a
+  future restyle follows the tone rather than a class a feature used to own. When you delete a
+  class, grep `apps/ui-e2e` in the same commit — the same rule as the catalogue string above, and
+  it now covers selectors as well as copy.
 - **The `ui-e2e` specs assert the rendered copy, so a catalogue rename is an E2E change.** The
   page objects (`apps/ui-e2e/src/support/app.po.ts`) and the `signIn` command
   (`apps/ui-e2e/src/support/commands.ts`) name the labels and button text the components render

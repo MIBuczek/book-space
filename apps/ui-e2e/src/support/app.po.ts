@@ -31,14 +31,16 @@ export const bookingRequest = {
   heading: () => cy.get('h1'),
   addSlot: () => cy.contains('button', 'Dodaj termin'),
   submit: () => cy.contains('button', 'Wyślij prośbę o rezerwację'),
-  success: () => cy.get('.bs-request__success'),
-  error: () => cy.get('.bs-request__error'),
+  // The shared alert (#217): the tone is the selector, so the page object follows the
+  // component rather than a class the feature used to own.
+  success: () => cy.get('.bs-alert[data-tone="success"]'),
+  error: () => cy.get('.bs-alert[data-tone="danger"]'),
 };
 
 /** The sign-in page (`/sign-in`). */
 export const signIn = {
   heading: () => cy.get('h1'),
-  error: () => cy.get('.bs-sign-in__error'),
+  error: () => cy.get('.bs-alert[data-tone="danger"]'),
   submit: () => cy.contains('button', 'Zaloguj się'),
 };
 

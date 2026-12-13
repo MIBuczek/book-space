@@ -62,7 +62,7 @@ describe('US1 — a public visitor browses the calendar and requests a booking',
     cy.checkByLabel('Akceptuję klauzulę informacyjną RODO');
     cy.contains('button', 'Wyślij prośbę o rezerwację').should('not.be.disabled').click();
 
-    cy.get('.bs-request__success').should('contain', 'oczekuje na zatwierdzenie');
+    cy.get('.bs-alert[data-tone="success"]').should('contain', 'oczekuje na zatwierdzenie');
 
     // The record reached the database, unapproved and unarchived — the server's decision, not
     // the form's. This is the assertion a mocked API could not make.
