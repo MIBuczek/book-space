@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {validateEnv} from './env.validation';
 
 const VALID_URI = 'mongodb+srv://user:pass@cluster.mongodb.net/book_space';
@@ -34,6 +36,40 @@ describe('validateEnv', () => {
 
   it('names the example file in the error so the fix is obvious', () => {
     expect(() => validateEnv({})).toThrow(/\.env\.example/);
+  });
+});
+
+/**
+ * The template is the documented first-run path — "copy it and fill in the values" — so it has
+ * to pass the validation it is the template for. It did not: `JWT_SECRET` carried a
+ * 30-character placeholder, one short of the minimum, so a copy that only filled in `DB_URI`
+ * refused to boot with "JWT_SECRET must be at least 32 characters". Nothing caught it because
+ * the validator and the file were never compared; this is that comparison.
+ */
+describe('the environment template', () => {
+  const readTemplate = (): Record<string, string> => {
+    const text = readFileSync(join(__dirname, '../../../.env.example'), 'utf8');
+    return Object.fromEntries(
+      text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '' && !line.startsWith('#'))
+        .map((line) => {
+          const separator = line.indexOf('=');
+          return [line.slice(0, separator), line.slice(separator + 1)];
+        })
+    );
+  };
+
+  it('parses to the variables the API needs', () => {
+    const template = readTemplate();
+
+    expect(template['DB_URI']).toMatch(/^mongodb(\+srv)?:\/\//);
+    expect(template['JWT_SECRET']).toBeDefined();
+  });
+
+  it('passes the validation, so a copy of it boots', () => {
+    expect(() => validateEnv(readTemplate())).not.toThrow();
   });
 });
 

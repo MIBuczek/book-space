@@ -127,7 +127,20 @@ spreadsheet or an inbox); only the e-mail signature becomes the configured tenan
 
 ## Run locally
 
+A first run needs a database, a `.env` and something to look at:
+
 ```bash
+# 1. A MongoDB on this machine. `docker compose up mongo` does not publish 27017 (the API
+#    container is its only caller), so start one directly instead.
+docker run -d --name book-space-mongo -p 27017:27017 mongo:7
+
+# 2. The API's configuration. The template boots as it is: a local DB_URI and a development
+#    JWT_SECRET of the minimum accepted length.
+cp apps/server/.env.example apps/server/.env
+
+# 3. Data: accounts for every role, clients, and bookings across the current academic year.
+npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space"
+
 nvm use
 yarn install --frozen-lockfile
 
@@ -135,6 +148,13 @@ yarn start:all      # UI on http://localhost:4200 and API on http://localhost:30
 yarn start:ui       # UI only
 yarn start:server   # API only
 ```
+
+Without step 2 the API refuses to boot with `Invalid environment configuration: DB_URI …,
+JWT_SECRET …`. The check runs before the server listens, so that message is the whole symptom —
+there is no half-started server to look at. `apps/server/.env` is gitignored and
+`apps/server/.env.example` is the template; `JWT_SECRET` must be at least 32 characters
+(`openssl rand -hex 32`), and the placeholder in the template is a development value that a
+deployment someone else can reach must replace.
 
 The API serves under the `/api` prefix. The UI dev server proxies `/api` to
 `http://localhost:3000` (see `apps/ui/proxy.conf.json`), so the browser talks to a single
