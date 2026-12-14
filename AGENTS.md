@@ -1623,6 +1623,12 @@ every language, so a language can be corrected or added without a rebuild. This 
   Compiling a model builds its indexes in the background, and building an index on a collection
   that does not exist creates it — the trap `infra/scripts/ensure-collections` documents. The API's
   own connection creates the indexes when it boots.
+- **A first run with no `mongod` is the failure the tool meets most, so it names the target and
+  fails in five seconds.** The driver's own message (`connect ECONNREFUSED ::1:27017`, after a
+  30-second server-selection window) says neither which tool was connecting nor that a database
+  was expected. `connectOrExplain` wraps it, `redactUri` strips `user:password@` from what it
+  prints (the message lands in terminals and issues), and `main.ts` sets
+  `serverSelectionTimeoutMS: 5000`. Both are asserted in `seed.spec.ts`.
 - **The dataset deliberately contains one overlapping pair** (`Konflikt A`/`Konflikt B`, same
   facility and day). The conflicts counter is otherwise a permanent zero locally, and a screen
   that always reads zero is a screen nobody notices breaking. `dataset.spec.ts` asserts the pair

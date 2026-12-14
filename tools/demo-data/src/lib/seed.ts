@@ -73,6 +73,36 @@ interface ISeedModel {
   deleteMany(filter: Record<string, unknown>): Promise<unknown>;
 }
 
+/**
+ * A connection string with any credentials removed.
+ *
+ * The URI can carry a password (`mongodb+srv://user:secret@host/db`), and this message is
+ * printed to a terminal and pasted into issues, so the credential must not travel with it.
+ */
+const redactUri = (uri: string): string => uri.replace(/\/\/[^/@]*@/, '//***:***@');
+
+/**
+ * Connects, or fails with a message that names the target.
+ *
+ * The driver's own message is `connect ECONNREFUSED ::1:27017` after a 30-second
+ * server-selection window: it does not say which tool was connecting, to what, or that a
+ * database was expected at all. The first-run failure this tool sees most often is "mongod is
+ * not running", so the wrapper says so and keeps the driver's text for the detail.
+ */
+const connectOrExplain = async (
+  uri: string,
+  connect: ISeedDependencies['connect']
+): Promise<mongoose.Connection> => {
+  try {
+    return await connect(uri);
+  } catch (error) {
+    throw new Error(
+      `Cannot reach MongoDB at ${redactUri(uri)} — is a mongod running there? ` +
+        `(${(error as Error).message})`
+    );
+  }
+};
+
 const bindModel = (
   connection: mongoose.Connection,
   name: string,
@@ -106,7 +136,7 @@ const seedDemoData = async (
     return summary;
   }
 
-  const connection = await dependencies.connect(uri);
+  const connection = await connectOrExplain(uri, dependencies.connect);
   try {
     const userModel = bindModel(connection, 'User', UserSchema);
     const clientModel = bindModel(connection, 'Client', ClientSchema);
@@ -148,5 +178,5 @@ const seedDemoData = async (
   }
 };
 
-export {seedDemoData};
+export {seedDemoData, redactUri};
 export type {ISeedOptions, ISeedSummary, ISeedDependencies, ISeedModel};

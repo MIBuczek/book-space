@@ -127,38 +127,54 @@ spreadsheet or an inbox); only the e-mail signature becomes the configured tenan
 
 ## Run locally
 
-A first run needs a database, a `.env` and something to look at:
+Node 24 first — the workspace refuses to install under anything else, and `yarn` will tell you
+so with `The engine "node" is incompatible with this module`:
 
 ```bash
-# 1. A MongoDB on this machine. `docker compose up mongo` does not publish 27017 (the API
-#    container is its only caller), so start one directly instead.
-docker run -d --name book-space-mongo -p 27017:27017 mongo:7
-
-# 2. The API's configuration. The template boots as it is: a local DB_URI and a development
-#    JWT_SECRET of the minimum accepted length.
-cp apps/server/.env.example apps/server/.env
-
-# 3. Data: accounts for every role, clients, and bookings across the current academic year.
-npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space"
-
 nvm use
 yarn install --frozen-lockfile
-
-yarn start:all      # UI on http://localhost:4200 and API on http://localhost:3000/api
-yarn start:ui       # UI only
-yarn start:server   # API only
 ```
 
-Without step 2 the API refuses to boot with `Invalid environment configuration: DB_URI …,
-JWT_SECRET …`. The check runs before the server listens, so that message is the whole symptom —
-there is no half-started server to look at. `apps/server/.env` is gitignored and
-`apps/server/.env.example` is the template; `JWT_SECRET` must be at least 32 characters
-(`openssl rand -hex 32`), and the placeholder in the template is a development value that a
+Next, a MongoDB reachable on this machine. Any of these works, and Docker is not required.
+With Docker:
+
+```bash
+docker run -d --name book-space-mongo -p 27017:27017 mongo:7
+```
+
+On macOS without Docker:
+
+```bash
+brew tap mongodb/brew
+brew install mongodb-community@7.0
+brew services start mongodb-community@7.0
+```
+
+`docker compose up mongo` is *not* the way: the compose file deliberately does not publish
+27017, because the API container is its only caller there. A local `mongod` has to be reachable
+on `localhost:27017`.
+
+Then the API's configuration and some data:
+
+```bash
+cp apps/server/.env.example apps/server/.env
+npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space"
+yarn start:all
+```
+
+`yarn start:all` puts the UI on http://localhost:4200 and the API on
+http://localhost:3000/api. Use `yarn start:ui` or `yarn start:server` for one of them.
+
+The `.env` template boots as it is: a localhost `DB_URI` and a development `JWT_SECRET` of the
+minimum accepted length. Without it the API refuses to start with `Invalid environment
+configuration: DB_URI …, JWT_SECRET …` — the check runs before the server listens, so that
+message is the whole symptom and there is no half-started server behind it. `apps/server/.env`
+is gitignored and `apps/server/.env.example` is the template; `JWT_SECRET` must be at least 32
+characters (`openssl rand -hex 32`), and the placeholder is a development value that any
 deployment someone else can reach must replace.
 
-The API serves under the `/api` prefix. The UI dev server proxies `/api` to
-`http://localhost:3000` (see `apps/ui/proxy.conf.json`), so the browser talks to a single
-origin.
+The UI dev server proxies `/api` to `http://localhost:3000` (see `apps/ui/proxy.conf.json`), so
+the browser talks to a single origin.
 
 ### Seed the reference data
 
@@ -182,10 +198,20 @@ writes a dataset to work against — accounts for every role, clients, and booki
 current academic year:
 
 ```bash
-npx nx run demo-data:run -- --target "$DB_URI"
-npx nx run demo-data:run -- --target "$DB_URI" --dry-run   # print what it would write
-npx nx run demo-data:run -- --target "$DB_URI" --reset     # replace what a previous run wrote
+npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space"
 ```
+
+Add `--dry-run` to print what it would write without writing, or `--reset` to replace what a
+previous run wrote. Neither takes a value:
+
+```bash
+npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space" --dry-run
+npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space" --reset
+```
+
+If nothing is listening on the target it says so rather than printing the driver's message:
+`Cannot reach MongoDB at … — is a mongod running there?` (credentials in the URI are redacted,
+and the check gives up after five seconds rather than the driver's thirty).
 
 What you get, and what each screen then shows:
 
