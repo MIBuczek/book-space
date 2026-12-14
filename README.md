@@ -145,14 +145,28 @@ docker run -d --name book-space-mongo -p 27017:27017 mongo:7
 On macOS without Docker:
 
 ```bash
-brew tap mongodb/brew
-brew install mongodb-community@7.0
+brew install mongodb/brew/mongodb-community@7.0
 brew services start mongodb-community@7.0
+```
+
+The fully qualified name is not decoration: since Homebrew 6 a third-party tap has to be trusted
+before Homebrew will load its formula, and installing by `user/tap/formula` trusts that one
+formula rather than the whole tap. Trusting the tap instead works too, and is what you want if
+you will use its other formulae:
+
+```bash
+brew tap mongodb/brew
+brew trust mongodb/brew
+brew install mongodb-community@7.0
 ```
 
 `docker compose up mongo` is *not* the way: the compose file deliberately does not publish
 27017, because the API container is its only caller there. A local `mongod` has to be reachable
 on `localhost:27017`.
+
+Nothing has to be installed at all: an Atlas cluster (or any MongoDB reachable over the network)
+works, in which case put its `mongodb+srv://` URI in `DB_URI` and pass the same URI to
+`demo-data` — the two have to agree, or the API reads a different database than the seed wrote.
 
 Then the API's configuration and some data:
 
