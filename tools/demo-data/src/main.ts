@@ -19,7 +19,16 @@ import {parseArgs, run} from './lib/cli';
  * documents this tool inserts. The API's own connection creates the indexes.
  */
 run(parseArgs(process.argv.slice(2)), {
-  connect: (uri) => mongoose.createConnection(uri, {autoCreate: false, autoIndex: false}).asPromise()
+  connect: (uri) =>
+    mongoose
+      .createConnection(uri, {
+        autoCreate: false,
+        autoIndex: false,
+        // The driver waits 30s before giving up on a server it cannot reach, which reads as a
+        // hang when the real problem is a wrong port or a `mongod` that is not running.
+        serverSelectionTimeoutMS: 5000
+      })
+      .asPromise()
 })
   .then((code) => process.exit(code))
   .catch((error: Error) => {

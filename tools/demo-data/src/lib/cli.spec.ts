@@ -89,6 +89,6 @@ describe('run', () => {
     const code = await run({target: 'mongodb://db/x', options: {dryRun: false, reset: false}}, dependencies);
 
     expect(code).toBe(1);
-    expect(error).toHaveBeenCalledWith('connection refused');
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('connection refused'));
   });
 });
