@@ -146,19 +146,42 @@ On macOS without Docker:
 
 ```bash
 brew install mongodb/brew/mongodb-community@7.0
+```
+
+Then run it. As a background service:
+
+```bash
 brew services start mongodb-community@7.0
 ```
 
-The fully qualified name is not decoration: since Homebrew 6 a third-party tap has to be trusted
-before Homebrew will load its formula, and installing by `user/tap/formula` trusts that one
-formula rather than the whole tap. Trusting the tap instead works too, and is what you want if
-you will use its other formulae:
+Or in the foreground, which involves no launchd and is the dependable option when the service
+refuses to start:
+
+```bash
+"$(brew --prefix mongodb-community@7.0)/bin/mongod" --dbpath "$(brew --prefix)/var/mongodb"
+```
+
+Both listen on `localhost:27017` and keep data in `$(brew --prefix)/var/mongodb`. The foreground
+form logs to the terminal and stops with Ctrl-C, which also makes "is it running" obvious.
+
+The fully qualified name in the install line is not decoration: since Homebrew 6 a third-party
+tap has to be trusted before Homebrew will load its formula, and installing by `user/tap/formula`
+trusts that one formula rather than the whole tap. Trusting the tap instead works too, and is
+what you want if you will use its other formulae:
 
 ```bash
 brew tap mongodb/brew
 brew trust mongodb/brew
 brew install mongodb-community@7.0
 ```
+
+Two messages from that sequence are not failures. `Warning: … is already installed, it's just
+not linked` means the versioned formula is on disk and addressable by its full path — linking is
+optional. And `brew services start` failing with `Bootstrap failed: 5: Input/output error` is
+launchd refusing the job, not MongoDB: restart the service
+(`brew services stop mongodb-community@7.0` then `brew services start mongodb-community@7.0`),
+or skip launchd with the foreground command above. Neither is a reason for `sudo`; a root-owned
+data directory in the Homebrew prefix causes worse problems than the one it appears to fix.
 
 `docker compose up mongo` is *not* the way: the compose file deliberately does not publish
 27017, because the API container is its only caller there. A local `mongod` has to be reachable
