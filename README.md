@@ -154,6 +154,42 @@ Running it twice is safe: it matches on the key, so a second run leaves twelve d
 rather than adding twelve more, and it completes a partially seeded database rather than
 skipping it.
 
+### Seed a demo dataset
+
+The reference seed gives you the facilities and nothing else, so a fresh local database opens
+on an empty calendar, an empty bookings table and an empty clients list. The `demo-data` tool
+writes a dataset to work against — accounts for every role, clients, and bookings across the
+current academic year:
+
+```bash
+npx nx run demo-data:run -- --target "$DB_URI"
+npx nx run demo-data:run -- --target "$DB_URI" --dry-run   # print what it would write
+npx nx run demo-data:run -- --target "$DB_URI" --reset     # replace what a previous run wrote
+```
+
+What you get, and what each screen then shows:
+
+| Collection | Contents | Screen |
+| --- | --- | --- |
+| users | 4 accounts — administrator, office, employee (assigned to a facility) and a deactivated one | Users tab, the sign-in refusal, the capability-driven navigation |
+| clients | 6 — four companies with NIPs, one individual, one deactivated | Clients tab (search, status column, the `409` on delete) |
+| buildings | the twelve reference facilities | Facilities tab, the booking form's facility list |
+| bookings | 22 — 6 archived past bookings, 4 in the current week, 8 awaiting a decision, 4 accepted in the future | Calendar, Bookings table, approve/archive, conflicts counter, Summary, CSV export |
+
+Sign in with `demo.admin@example.com` / `demo1234` for the full navigation, `demo.office@example.com`
+for the office role, or `demo.employee@example.com` for the employee one. The deactivated
+account is `demo.inactive@example.com` and is refused at sign-in.
+
+The tool is idempotent: the documents carry deterministic ids, so a second run replaces the
+same records instead of adding a second set, and `--reset` removes exactly the documents it
+wrote. It never resets a password you changed, because the accounts are created only when the
+e-mail is absent — the password has to go through the users schema's `pre('save')` hook, and an
+upsert would bypass it.
+
+`--target` is required and has no `DB_URI` fallback: the tool writes documents, so it has to be
+told which database. It is a `tools/` project and ships in no image, so demo records cannot
+reach a deployment because an environment variable was set.
+
 ### Create the first administrator
 
 A fresh database has no account, and there is no public registration, so nothing can sign in
@@ -213,7 +249,7 @@ loudly rather than stamping a wrong build number.
 
 ```bash
 yarn lint                                      # ESLint across every project (flat config)
-yarn nx run-many --target=test --projects=server,ui,date-time,booking-rules,reporting,version,migration,bootstrap-admin,backup,ensure-collections,i18n --configuration=ci
+yarn nx run-many --target=test --projects=server,ui,date-time,booking-rules,reporting,version,migration,bootstrap-admin,backup,demo-data,ensure-collections,i18n --configuration=ci
 yarn build:all                                 # production build of every affected project
 yarn nx e2e server-e2e                         # API end-to-end tests
 yarn nx e2e ui-e2e                             # UI end-to-end tests (Cypress)

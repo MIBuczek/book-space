@@ -1591,6 +1591,43 @@ every language, so a language can be corrected or added without a rebuild. This 
   `capabilitiesFor(role)` takes no second argument, and `reporting/deny-list.ts` no longer exists
   — the full rationale is in the constraints section below. Do not reintroduce it as a setting.
 
+## Demo data for local work (#235)
+
+- **`tools/demo-data` is the local dataset, and it is out-of-band on purpose.** A fresh database
+  has the twelve facilities and nothing else, so every screen is empty; this tool writes the
+  accounts, clients and bookings a screen needs. It is a `tools/` project with `run`/`test`/`lint`
+  and ships in no image, so demo records cannot reach a deployment because an environment
+  variable was set — the same reason `bootstrap-admin` and `migration` are not in the server.
+  `SEED_REFERENCE_DATA` was the wrong shape for this: it runs on boot, inside the API.
+- **`--target` is required and has no `DB_URI` fallback.** A shell with a deployment's connection
+  string exported must not be enough to seed demo records into it. That is also why the tool
+  reads no environment variable at all.
+- **Ids are deterministic, derived from a namespace and a key (`demoId`), including the embedded
+  slot ids.** Mongoose gives every subdocument a random `_id`, so without the slot ids a re-run
+  would rewrite the same booking with different slot ids and the tool would only be idempotent at
+  the document count. With them a re-run is a byte-identical replace, which is what the
+  integration spec asserts by comparing a document before and after.
+- **Users are created, not upserted.** The password must go through the users schema's
+  `pre('save')` hook; an upsert bypasses hooks and would store the plaintext. An account whose
+  e-mail already exists is left alone, so a re-run does not undo a password someone changed
+  (asserted in `seed.integration.spec.ts`).
+- **Every document is validated against the server's real schema before it is written**
+  (`Model.validate`, then `replaceOne`). A schema change that invalidates the dataset fails the
+  tool instead of leaving a half-written database, and the alternative — writing with the driver —
+  is what would let a demo record be one the API cannot read.
+- **Slots are built with `@booking/date-time` at facility wall-clock hours**, never `new Date(...)`
+  on a string, so a seeded booking is what a real submission would store: the calendar, the
+  conflict rules and the reporting all read the same instants. `month` is derived from the first
+  slot in the facility calendar, matching the API's create path.
+- **`--dry-run` must write nothing, so the connection sets `autoCreate: false, autoIndex: false`.**
+  Compiling a model builds its indexes in the background, and building an index on a collection
+  that does not exist creates it — the trap `infra/scripts/ensure-collections` documents. The API's
+  own connection creates the indexes when it boots.
+- **The dataset deliberately contains one overlapping pair** (`Konflikt A`/`Konflikt B`, same
+  facility and day). The conflicts counter is otherwise a permanent zero locally, and a screen
+  that always reads zero is a screen nobody notices breaking. `dataset.spec.ts` asserts the pair
+  is the *only* overlap, so a new row that accidentally collides fails the suite.
+
 ## Operations, backup and retention (T060)
 
 - **`docs/operations.md` is the runbook; `tools/backup` is the tool.** The cadence (daily full
