@@ -146,7 +146,13 @@ On macOS without Docker:
 
 ```bash
 brew install mongodb/brew/mongodb-community@7.0
+brew link mongodb/brew/mongodb-community@7.0
 ```
+
+The `link` step is what creates `$(brew --prefix)/opt/mongodb-community@7.0`, the version-less
+path to the keg. Without it the binary exists only under
+`Cellar/mongodb-community@7.0/<version>/`, so a command built from `$(brew --prefix …)` names a
+file that is not there. It is a one-time step and safe to repeat.
 
 Then run it. As a background service:
 
@@ -164,6 +170,16 @@ refuses to start:
 Both listen on `localhost:27017` and keep data in `$(brew --prefix)/var/mongodb`. The foreground
 form logs to the terminal and stops with Ctrl-C, which also makes "is it running" obvious.
 
+If the foreground command answers `no such file or directory`, `brew --prefix` is not a check:
+the man page says it prints the location where the formula *is or would be* installed, so it
+returns a path whether or not one exists. Run the `link` step, or address the keg directly — its
+version is part of the path, so read it first:
+
+```bash
+ls "$(brew --prefix)/Cellar/mongodb-community@7.0"
+"$(brew --prefix)/Cellar/mongodb-community@7.0/7.0.50/bin/mongod" --dbpath "$(brew --prefix)/var/mongodb"
+```
+
 The fully qualified name in the install line is not decoration: since Homebrew 6 a third-party
 tap has to be trusted before Homebrew will load its formula, and installing by `user/tap/formula`
 trusts that one formula rather than the whole tap. Trusting the tap instead works too, and is
@@ -176,8 +192,8 @@ brew install mongodb-community@7.0
 ```
 
 Two messages from that sequence are not failures. `Warning: … is already installed, it's just
-not linked` means the versioned formula is on disk and addressable by its full path — linking is
-optional. And `brew services start` failing with `Bootstrap failed: 5: Input/output error` is
+not linked` means the keg is on disk and `brew link` (above) is the missing step. And
+`brew services start` failing with `Bootstrap failed: 5: Input/output error` is
 launchd refusing the job, not MongoDB: restart the service
 (`brew services stop mongodb-community@7.0` then `brew services start mongodb-community@7.0`),
 or skip launchd with the foreground command above. Neither is a reason for `sudo`; a root-owned
