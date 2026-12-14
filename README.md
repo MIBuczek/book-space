@@ -176,6 +176,33 @@ deployment someone else can reach must replace.
 The UI dev server proxies `/api` to `http://localhost:3000` (see `apps/ui/proxy.conf.json`), so
 the browser talks to a single origin.
 
+### The UI logs `http proxy error: /api/… ECONNREFUSED`
+
+That line comes from the UI's dev server, not from the UI. It forwards `/api` to
+`http://localhost:3000` (`apps/ui/proxy.conf.json`) and nothing accepted the connection, so that
+call answers `502`. The page still renders — the tenant details are decoration, so an absent
+answer hides those elements rather than blanking the shell — which is why the stack trace is
+the only visible symptom and it points at the part that is working.
+
+Three causes, in the order they happen:
+
+- only the UI is running (`yarn start:ui`), so there is no API to forward to;
+- the API failed to boot — its reason is in *its* terminal, which is either the `.env` check
+  above or MongoDB not running;
+- the API is on another port, which the hardcoded proxy target does not follow; change the
+  target in `apps/ui/proxy.conf.json` to match (`PORT=3001 yarn start:server` needs
+  `http://localhost:3001` there).
+
+`yarn start:all` starts both, so this line with that command means the API crashed — read its
+output. To tell an API that is down from a UI that is broken:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3000/api/buildings
+```
+
+`000` means nothing is listening on 3000. `200` means the API is fine and the proxy
+configuration is what to look at.
+
 ### Seed the reference data
 
 Facilities and cities are data, not constants (research.md R6). The twelve facilities from
