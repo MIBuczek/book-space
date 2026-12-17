@@ -4,13 +4,25 @@ import {HttpException, HttpStatus, Injectable} from '@nestjs/common';
 import {JwtPayload} from '@models/jwt-payload.model';
 import {AuthorizationService} from '../authorization/service/authorization.service';
 
+/**
+ * `@types/passport-jwt@4` types `secretOrKey` as a plain `string`, which surfaces that
+ * `process.env.JWT_SECRET` is `string | undefined`. Left undefined, passport verifies a
+ * signature against no key at all, so the strategy must refuse to be constructed rather
+ * than accept tokens it cannot check.
+ */
+function requireJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is not set');
+  return secret;
+}
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private authService: AuthorizationService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET
+      secretOrKey: requireJwtSecret()
     });
   }
   async validate(payload: JwtPayload | null, done: VerifiedCallback) {
