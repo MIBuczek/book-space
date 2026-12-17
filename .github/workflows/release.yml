@@ -64,7 +64,7 @@ jobs:
         run: echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to Azure (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           # Client, tenant and subscription ids are not secrets: they identify the federated
           # identity and the target, and the exchange is what proves the caller. Storing them as
@@ -117,7 +117,7 @@ jobs:
           fetch-depth: 0
 
       - name: Log in to Azure (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
