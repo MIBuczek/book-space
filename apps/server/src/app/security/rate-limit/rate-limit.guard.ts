@@ -129,9 +129,16 @@ export class RateLimitGuard implements CanActivate {
  */
 const clientIp = (request: Request): string => request.ip ?? request.socket?.remoteAddress ?? 'unknown';
 
-/** The submitted sender address, lower-cased, or `null` when the body has none. */
-const submittedEmail = (request: {body?: {email?: unknown}}): string | null => {
-  const email = request.body?.email;
+/**
+ * The submitted sender address, lower-cased, or `null` when the body has none.
+ *
+ * Two field names, because the two guarded routes name it differently: `POST /notifications/message`
+ * sends `email`, and `POST /bookings` sends `personEmail`. Reading only `email` left the booking
+ * route with no per-address key at all, so a submitter that rotated its IP could reuse one contact
+ * address without limit — FR-048 asks for both keys on both routes.
+ */
+const submittedEmail = (request: {body?: {email?: unknown; personEmail?: unknown}}): string | null => {
+  const email = request.body?.email ?? request.body?.personEmail;
   if (typeof email !== 'string' || email.trim() === '') {
     return null;
   }

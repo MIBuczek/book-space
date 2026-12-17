@@ -92,11 +92,20 @@ a real one; the file is read in order and the last `JWT_SECRET` wins.
 | `PUBLIC_RATE_LIMIT_WINDOW_MS`  | no       | The rate-limit window in milliseconds. Defaults to `600000` (10 minutes).                                                                                                |
 | `NOTIFICATION_QUOTA`           | no       | Outbound messages allowed per recipient address per window (FR-050). Defaults to `20`; `0` disables the check.                                                           |
 | `NOTIFICATION_QUOTA_WINDOW_MS` | no       | The outbound-quota window in milliseconds. Defaults to `3600000` (1 hour).                                                                                               |
+| `TRUST_PROXY`                  | no       | Which peers may report the client address, and therefore what the rate limit counts against. Unset trusts `loopback,linklocal,uniquelocal` — correct for both shipped topologies. A hop count (`1`) or `false` also work; `true` is refused at boot because it lets a caller choose its own key (issue #250). |
 
 The server validates the environment at boot and refuses to start with a message naming what
 is wrong, rather than failing later inside `JwtModule` or `MongooseModule`. `DB_URI` and
 `JWT_SECRET` are the only variables that stop the server from booting; the rest degrade a
 specific feature rather than the whole application.
+
+`TRUST_PROXY` is the one setting whose default is a *decision* rather than a convenience. The
+public rate limit counts per client address, and the client address is only the caller's when
+Express is told which peers are proxies: the API sits behind this stack's nginx (and, on App
+Service, behind that platform's front end too). Left unset it trusts the private ranges, so
+Express skips those hops and keys on the first public address — the client. Without it the guard
+counts the nginx address, which means one bucket for every visitor: twelve booking requests per
+ten minutes for the whole site, and twelve junk requests to lock the public form for everyone.
 
 `SEED_REFERENCE_DATA` must be exactly `true`. Any other value (including `false`) leaves the
 seed off — a boolean field would be coerced with `Boolean(value)` where `Boolean('false')` is

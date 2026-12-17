@@ -115,6 +115,20 @@ export PATH="$HOME/.local/bin:$PATH"
 switching the project to npm or pnpm: `yarn.lock` v1 is not readable by them, and CI uses
 `yarn install --frozen-lockfile`.
 
+**`trust proxy` is set from `TRUST_PROXY` in `configureApp`, and its default is a range list, not
+a hop count (#250).** `RateLimitGuard` keys on `request.ip`; with no `trust proxy` that is the
+*socket* peer, which behind the UI's nginx is the proxy, so the whole world shared one bucket of
+twelve requests per ten minutes and twelve junk requests could lock the public form. The default
+is `loopback,linklocal,uniquelocal` because `proxy-addr` then skips every private hop and stops at
+the first public address — the client — in both topologies, whereas a hop count has to be kept in
+step with the deployment and silently collapses when a hop is added. `TRUST_PROXY=true` is refused
+at boot: it trusts the leftmost `X-Forwarded-For` entry, so any caller picks its own key.
+`configureApp` is where it is applied, not `main.ts`, so the test harness runs the same address
+resolution — `security/trust-proxy.integration.spec.ts` is the proof, and it fails if the setting
+is dropped. The guard reads the submitted address from `email` **or** `personEmail`: the message
+form uses the first and the booking form the second, and reading only `email` left the booking
+route with no per-address key at all.
+
 **`JWT_SECRET` has no default anywhere, and the boot check rejects the values the docs carry.**
 `docker-compose.yml` uses `${JWT_SECRET:?…}`, so compose refuses to start rather than falling back
 to a published string, and `apps/server/.env.example` ships the key empty. `validateEnv` also

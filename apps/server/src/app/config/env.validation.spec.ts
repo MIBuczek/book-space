@@ -130,6 +130,40 @@ describe('validateEnv placeholder secrets', () => {
 });
 
 /**
+ * `trust proxy` decides which address the rate limiter keys on (#250, FR-048). `true` is the one
+ * value that must never reach Express: it trusts the whole `X-Forwarded-For` chain, so a caller
+ * picks its own key and the limiter is decorative.
+ */
+describe('validateEnv trust proxy', () => {
+  const base = {DB_URI: VALID_URI, JWT_SECRET: VALID_SECRET};
+
+  it('accepts an unset TRUST_PROXY, which falls back to the private ranges', () => {
+    expect(() => validateEnv(base)).not.toThrow();
+  });
+
+  it('accepts a hop count', () => {
+    expect(() => validateEnv({...base, TRUST_PROXY: '1'})).not.toThrow();
+  });
+
+  it('accepts a list of trusted addresses', () => {
+    expect(() => validateEnv({...base, TRUST_PROXY: 'loopback,linklocal,uniquelocal'})).not.toThrow();
+  });
+
+  it('accepts false, which trusts no peer', () => {
+    expect(() => validateEnv({...base, TRUST_PROXY: 'false'})).not.toThrow();
+  });
+
+  it('refuses true, in any case and with whitespace', () => {
+    expect(() => validateEnv({...base, TRUST_PROXY: 'true'})).toThrow(/TRUST_PROXY/);
+    expect(() => validateEnv({...base, TRUST_PROXY: ' TRUE '})).toThrow(/TRUST_PROXY/);
+  });
+
+  it('explains why true is refused rather than only naming the variable', () => {
+    expect(() => validateEnv({...base, TRUST_PROXY: 'true'})).toThrow(/X-Forwarded-For/);
+  });
+});
+
+/**
  * The mail settings (issue #197). A deployment that names a provider and cannot reach it is a
  * half-configuration, and the point of validating it at boot is that the alternative is a `502`
  * on the first notification the operator sends.
