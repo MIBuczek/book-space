@@ -1,4 +1,5 @@
 import {INestApplication, ValidationPipe} from '@nestjs/common';
+import compression from 'compression';
 import {HttpAdapterHost} from '@nestjs/core';
 import {NextFunction, Request, Response} from 'express';
 import {ErrorExceptionFilter} from './error-exception.filter';
@@ -31,6 +32,11 @@ export function configureApp(app: INestApplication): void {
   // rather than a hop count.
   const express = app.getHttpAdapter().getInstance() as IExpressSettings;
   express.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
+
+  // Compression is registered first so every response below it — including one written by the
+  // error filter — is compressed. nginx compresses the document it serves, but the API is also
+  // reachable without that proxy, and its JSON is the bulk of what crosses the wire (#256).
+  app.use(compression());
 
   // Registered before the CORS middleware so a preflight response carries them too: the `cors`
   // package answers `OPTIONS` itself and never reaches a middleware registered after it.

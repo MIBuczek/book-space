@@ -2170,12 +2170,15 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   thing protecting a session. The header middleware is registered **before** `enableCors`: the
   `cors` package answers `OPTIONS` itself and never reaches a middleware registered after it, so
   the preflight — the one response a browser inspects first — would lose the headers.
-- **The UI's headers are nginx's, and every `add_header` must stay at server level (#252).** nginx
-  replaces the inherited header set as soon as a `location` declares one of its own, so a
-  `Cache-Control` added inside `location /` (which #256 wants) silently drops the CSP, HSTS and the
-  rest from that route. `apps/ui/src/app/response-policy.spec.ts` parses the template and fails if
-  any `location` block contains `add_header`; when a per-location header is genuinely needed, repeat
-  the policy in that location or move it into an `include`. HSTS is a `map` on
+- **The UI's headers are nginx's, and the policy is an `include` because a location drops it
+  (#252, #256).** nginx replaces the inherited header set as soon as a `location` declares one of
+  its own, so the `Cache-Control` that #256 needs inside `location /` would silently drop the CSP,
+  HSTS and the rest from that route. The five directives live in `apps/ui/security-headers.conf`
+  and the template includes it at server level *and* again in each location that adds a header —
+  the Dockerfile copies it to `/etc/nginx/snippets/`, which is why it is not a `.template` file
+  (envsubst would not help and the path has to exist in the image). `response-policy.spec.ts` now
+  asserts the inverse of the rule it used to assert: every location that declares an `add_header`
+  must re-include the policy, and the server block must include it. HSTS is a `map` on
   `$http_x_forwarded_proto` so it is absent over plain http — a bare `max-age` pins
   `http://localhost:4200` to https for a year in a developer's browser. The CSP allows inline
   *styles* (Angular injects component styles at runtime) and refuses inline *scripts*, which is why
@@ -2185,6 +2188,58 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   inliner appends its own inline `<script>` to the emitted `index.html`, which `script-src 'self'`
   refuses, leaving the inlined styles with their media queries unapplied. The spec asserts the
   option, so re-enabling it fails a test rather than only a browser console.
+- **Delivery is part of the contract, and it is split between the two servers (#256).** nginx
+  compresses and caches the document; Express compresses the JSON. `gzip on` alone is not enough —
+  nginx's default `gzip_types` is `text/html` only, so the 351 kB bundle went out at full size
+  while gzip sat at its default `off`. `gzip_vary` keeps a shared cache from handing the compressed
+  variant to a caller that did not ask for it. The cache split is two locations: a regex for the
+  content-addressed output (`js|css|woff2|…`) at `max-age=31536000, immutable`, and `location /` at
+  `no-cache` because the shell names the current hashed bundle. Two details that look optional and
+  are not: the asset location ends in `try_files $uri =404`, because without it a missing chunk
+  falls through to the SPA and answers `200` with `index.html`, which the browser then parses as
+  JavaScript; and `assets/i18n/*.json` deliberately stays in `location /` — a corrected translation
+  keeps its name, so caching it for a year would freeze the copy the catalogue exists to fix.
+- **The API compresses too, and the middleware is in `configureApp`, not `main.ts` (#256).**
+  `compression()` is registered first so a response written by the error filter is compressed as
+  well; registering it in `main.ts` would leave every integration test running a server that does
+  not compress, which is the same trap the validation pipe documents. The live proof is in
+  `security/response-policy.integration.spec.ts`, which seeds the reference facilities first: an
+  empty collection answers `[]`, two bytes, which the middleware leaves alone — a spec that forgot
+  to seed would pass with the middleware removed.
+- **The document title is a route key, resolved through the catalogue (#256).** `index.html`
+  carries `<title>Book Space</title>` and `lang="pl"` as the pre-boot values, and
+  `core/title-strategy.ts` overrides the router's `DefaultTitleStrategy`, which would otherwise put
+  the raw key in the tab (`calendar.title`). Public routes declare `title: 'calendar.title'`; admin
+  tabs declare `data.title`, which is where `ADMIN_TABS` already kept its label key, so the title
+  list and the tab list cannot disagree. `TitleStrategy` carries no `Title` member in Angular 22
+  (the default strategy injects its own), and `buildTitle` reads the title out of `data` under a
+  private symbol while walking `children` — so the spec drives the real router instead of
+  hand-building a `RouterStateSnapshot`, which would have to reproduce an internal representation
+  and would then pass whatever the strategy did.
+
+  Four traps, and every one of them is invisible to the unit spec — they were found by loading the
+  built bundle:
+
+  - **The strategy must not inject anything that reaches `HttpClient`, in a field or a
+    constructor.** The router builds it *while* `HttpClient` is under construction (an interceptor
+    injects the `Router`, so `HttpClient → interceptor → Router → TitleStrategy`), so a
+    `TenantStore` or `TranslateService` field closes the loop with `NG0200`. The loader swallows
+    that error and resolves with no translations, so the whole app renders raw keys and the only
+    trace is a `console.warn` from the loader. Resolve both through `inject(Injector).get(...)` on
+    use instead; `Title` and `DestroyRef` are safe, they reach only the document.
+  - **Resolve the key with `stream`, not `instant`.** `instant` answers with the key itself while
+    no catalogue is loaded — which is exactly the state during the router's initial navigation,
+    since the language initializer has not run yet — and it never re-emits. `stream` emits the
+    translation when it arrives and re-emits on a language change, so the tab follows a switch
+    without a navigation.
+  - **Write the title from the subscription, not from an `effect`.** A zoneless app flushes an
+    effect on the next change-detection pass, and a navigation that changes no component state
+    schedules none — the tab then keeps the *previous* page's title. The page subscription writes
+    immediately; the tenant name arrives later through a signal, so it is applied when it arrives
+    and re-renders the title then, rather than gating the page name on it.
+  - **`updateTitle` runs on every `NavigationEnd`, not only the first.** The instrumentation that
+    proved it (a `<pre>` per call, one line per click) is the only way to see it: the tab title
+    looks identical whether the second navigation was ignored or the write was dropped.
 - **Sign-in has its own budget, and a successful sign-in clears it (#251).** `RateLimitGuard` is
   attached to `POST /auth/sign-in` with `@RateLimit('sign-in')`; the scope decides which settings
   the guard reads (`SIGN_IN_RATE_LIMIT`, 10 per 15 min) and prefixes the counter keys, so a burst

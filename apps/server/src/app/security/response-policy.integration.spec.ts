@@ -1,4 +1,5 @@
 import {API_SECURITY_HEADERS} from '../config/response-policy';
+import {ReferenceDataService} from '../buildings/seed/reference-data.service';
 import {createMongoTestContext, MongoTestContext} from '../../testing/mongo-test-context';
 
 /**
@@ -101,5 +102,56 @@ describe('the response policy over HTTP', () => {
     for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) {
       expect(response.headers.get(name)).toBe(value);
     }
+  });
+});
+
+/**
+ * The API compresses its JSON (#256).
+ *
+ * nginx compresses the document it serves, but the API is also reachable without that proxy — and
+ * a middleware registered only in `main.ts` would be absent here, which is why this runs through
+ * `configureApp` like every other request-handling rule.
+ */
+describe('API compression over HTTP', () => {
+  let ctx: MongoTestContext;
+
+  beforeAll(async () => {
+    ctx = await createMongoTestContext();
+    // The seed is what gives the response a body worth compressing: an empty collection answers
+    // `[]`, two bytes, which the middleware leaves alone and which would make a broken install
+    // look like a passing test.
+    await ctx.app.get(ReferenceDataService).seedFacilities();
+  }, 120_000);
+
+  afterAll(async () => {
+    await ctx?.close();
+  });
+
+  const get = (encoding?: string) =>
+    fetch(`${ctx.baseUrl}/buildings`, {
+      headers: encoding === undefined ? {} : {'accept-encoding': encoding},
+    });
+
+  it('gzips a JSON body for a caller that accepts it', async () => {
+    const response = await get('gzip');
+
+    // The seeded facility list is well past the 1 kB threshold, so a body that arrives uncompressed
+    // means the middleware is not installed rather than that the response was too small to bother.
+    expect(response.headers.get('content-encoding')).toBe('gzip');
+    expect(response.headers.get('vary')).toContain('Accept-Encoding');
+  });
+
+  it('sends an uncompressed body to a caller that does not accept one', async () => {
+    const response = await get('identity');
+
+    expect(response.headers.get('content-encoding')).toBeNull();
+  });
+
+  it('does not compress a body below the threshold', async () => {
+    // A tiny response is left alone: the gzip header costs more than it saves.
+    const response = await fetch(`${ctx.baseUrl}/`, {headers: {'accept-encoding': 'gzip'}});
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-encoding')).toBeNull();
   });
 });

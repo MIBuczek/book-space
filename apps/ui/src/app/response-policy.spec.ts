@@ -2,27 +2,31 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 /**
- * The UI's response policy (#252), asserted against the files that carry it.
+ * The UI's delivery policy (#252, #256), asserted against the files that carry it.
  *
- * The headers are set by nginx, which no Jest test boots, so this spec reads the template and the
- * document instead. That is a weaker claim than a live response — it proves the directives are
- * present and that nothing in the file defeats them, not that a deployment served them — and it is
- * the only place either can regress without a browser in the loop.
+ * The headers and the cache rules are set by nginx, which no Jest test boots, so this spec reads
+ * the template, the policy snippet and the document instead. That is a weaker claim than a live
+ * response — it proves the directives are present and that nothing in the files defeats them, not
+ * that a deployment served them — and it is the only place either can regress without a browser in
+ * the loop. The API's own compression is asserted live instead, in
+ * `apps/server/src/app/security/response-policy.integration.spec.ts`.
  *
  * `index.html` is read for the same reason: the CSP refuses inline scripts, so an inline script
  * added to the document would break the production build while every other test stayed green.
  */
 const root = join(__dirname, '..', '..');
 const template = readFileSync(join(root, 'nginx.conf.template'), 'utf8');
+const policy = readFileSync(join(root, 'security-headers.conf'), 'utf8');
 const indexHtml = readFileSync(join(root, 'src', 'index.html'), 'utf8');
 
-// Comments are stripped before the file is scanned: one of them contains the word "location",
+// Comments are stripped before the files are scanned: one of them contains the word "location",
 // and a matcher that reads comments would find a block that is not there.
 const directives = template.replace(/^\s*#.*$/gm, '');
+const policyDirectives = policy.replace(/^\s*#.*$/gm, '');
 
 /** The value of an `add_header <name> <value>` directive, quoted or a variable, or `undefined`. */
 const header = (name: string): string | undefined => {
-  const match = directives.match(new RegExp(`add_header\\s+${name}\\s+("[^"]*"|\\S+)`, 'i'));
+  const match = policyDirectives.match(new RegExp(`add_header\\s+${name}\\s+("[^"]*"|\\S+)`, 'i'));
   return match?.[1].replace(/^"|"$/g, '');
 };
 
@@ -51,6 +55,16 @@ const locationBlocks = (): string[] => {
 
   return blocks;
 };
+
+/** The single location block matching `pattern`, so an assertion names the block it means. */
+const blockFor = (pattern: RegExp): string => {
+  const matches = locationBlocks().filter((block) => pattern.test(block));
+
+  expect(matches).toHaveLength(1);
+  return matches[0];
+};
+
+const POLICY_INCLUDE = /include\s+\/etc\/nginx\/snippets\/security-headers\.conf;/;
 
 describe('the UI response policy', () => {
   it('refuses a sniffed content type', () => {
@@ -89,12 +103,69 @@ describe('the UI response policy', () => {
     expect(header('Content-Security-Policy')).toMatch(/style-src 'self' 'unsafe-inline'/);
   });
 
-  // nginx replaces the inherited header set as soon as a location declares one of its own, so an
-  // `add_header` inside a location would silently drop every header above from that route.
-  it('declares every header at server level, where a location cannot drop it', () => {
-    for (const block of locationBlocks()) {
-      expect(block).not.toMatch(/add_header/);
+  it('applies the policy at server level, so a block that adds nothing still sends it', () => {
+    expect(directives).toMatch(POLICY_INCLUDE);
+  });
+
+  // nginx replaces the inherited header set as soon as a location declares one of its own, so a
+  // location that sets a cache header would silently drop every policy header from that route. The
+  // cache blocks below are exactly that case: they re-include the same snippet.
+  it('re-includes the policy in every location that adds a header of its own', () => {
+    const adding = locationBlocks().filter((block) => /add_header/.test(block));
+
+    expect(adding.length).toBeGreaterThan(0);
+
+    for (const block of adding) {
+      expect(block).toMatch(POLICY_INCLUDE);
     }
+  });
+});
+
+describe('the UI delivery policy', () => {
+  it('compresses the bundle, which nginx leaves uncompressed by default', () => {
+    // nginx's default `gzip_types` is `text/html` alone, so without this the browser downloads
+    // 351 kB of JavaScript and CSS where ~105 kB would do.
+    expect(directives).toMatch(/^\s*gzip\s+on;/m);
+    expect(directives).toMatch(/^\s*gzip_vary\s+on;/m);
+    expect(directives).toMatch(/^\s*gzip_min_length\s+1024;/m);
+
+    const types = directives.match(/^\s*gzip_types\s+([^;]+);/m)?.[1] ?? '';
+
+    expect(types).toContain('text/css');
+    expect(types).toContain('application/javascript');
+    expect(types).toContain('application/json');
+    expect(types).toContain('image/svg+xml');
+  });
+
+  it('caches content-addressed assets for a year, and stops a missing one falling back to the SPA', () => {
+    const assets = blockFor(/\.\(\?:js\|css/);
+
+    expect(assets).toMatch(/add_header\s+Cache-Control\s+"public, max-age=31536000, immutable"/);
+    // Without `=404` a missing chunk is answered with `index.html` and a 200, which the browser
+    // then tries to parse as JavaScript.
+    expect(assets).toMatch(/try_files\s+\$uri\s+=404;/);
+  });
+
+  it('never caches the shell, which names the current hashed bundle', () => {
+    const shell = blockFor(/location\s+\/\s*\{/);
+
+    expect(shell).toMatch(/add_header\s+Cache-Control\s+"no-cache"/);
+    expect(shell).toMatch(/try_files\s+\$uri\s+\$uri\/\s+\/index\.html;/);
+  });
+});
+
+describe('the document', () => {
+  it('names the application, rather than the workspace project', () => {
+    // `<title>ui</title>` was the Nx project name: the tab said "ui" until something changed it,
+    // and nothing did.
+    const title = indexHtml.match(/<title>([^<]*)<\/title>/)?.[1]?.trim() ?? '';
+
+    expect(title).not.toBe('');
+    expect(title).not.toBe('ui');
+  });
+
+  it('declares Polish, the default language, before the store can override it', () => {
+    expect(indexHtml).toMatch(/<html\s+lang="pl"/);
   });
 
   /**

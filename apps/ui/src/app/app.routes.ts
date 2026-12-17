@@ -22,6 +22,7 @@ import { guestGuard } from './core/guest.guard';
 export const appRoutes: Route[] = [
   {
     path: '',
+    title: 'calendar.title',
     loadComponent: () =>
       import('./features/public-calendar/public-calendar.component').then(
         (m) => m.PublicCalendarComponent
@@ -29,12 +30,14 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'sign-in',
+    title: 'signIn.title',
     canMatch: [guestGuard],
     loadComponent: () =>
       import('./features/sign-in/sign-in.component').then((m) => m.SignInComponent),
   },
   {
     path: 'booking-request',
+    title: 'bookingRequest.title',
     loadComponent: () =>
       import('./features/booking-request/booking-request.component').then(
         (m) => m.BookingRequestComponent
@@ -45,6 +48,7 @@ export const appRoutes: Route[] = [
     // the token in the fragment is the credential, and the page reads it there rather than
     // from a query string so it never reaches a server log.
     path: 'cancel-booking/:id',
+    title: 'cancelBooking.title',
     loadComponent: () =>
       import('./features/cancel-booking/cancel-booking.component').then(
         (m) => m.CancelBookingComponent
@@ -52,16 +56,19 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'admin',
+    title: 'nav.admin',
     canMatch: [authGuard, capabilityGuard('staff')],
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
   },
   {
     path: 'contact',
+    title: 'nav.contact',
     loadComponent: () =>
       import('./features/informational/contact.component').then((m) => m.ContactComponent),
   },
   {
     path: 'server-error',
+    title: 'serverError.title',
     loadComponent: () =>
       import('./features/informational/server-error.component').then(
         (m) => m.ServerErrorComponent
@@ -69,6 +76,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: '**',
+    title: 'notFound.title',
     loadComponent: () =>
       import('./features/informational/not-found.component').then((m) => m.NotFoundComponent),
   },
