@@ -65,7 +65,7 @@ jobs:
       # to a change. The key carries the pinned version, so a bump re-downloads
       # exactly once.
       - name: Cache the mongod binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           # Must be absolute (or workspace-relative). actions/cache does not
           # expand `~`: with `~/.cache/...` it looks for a directory literally
@@ -155,7 +155,7 @@ jobs:
 
       # Before `yarn install`: the package's postinstall hook downloads the binary when absent.
       - name: Cache the mongod binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.MONGOMS_DOWNLOAD_DIR }}
           key: mongod-8.2.6-${{ runner.os }}
