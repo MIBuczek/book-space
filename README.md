@@ -119,6 +119,13 @@ sets `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and
 must not gain an inline script), `Referrer-Policy`, `X-Frame-Options` and HSTS — the last only when
 the request arrived over TLS, so a developer's `http://localhost:4200` is not pinned to https.
 
+The production dependency tree is audited on every pull request
+(`yarn audit --groups dependencies --level high`, the `Dependency audit` job). It is clean as of
+#253: `yarn audit` on the whole tree reports several hundred findings, almost all of them in build
+tooling that never ships, so the gate reads only what the server image installs with
+`--production`. `yarn audit:prod` runs the same check locally; Dependabot opens grouped weekly PRs
+for the rest.
+
 Sign-in has its own budget (`SIGN_IN_RATE_LIMIT`), separate from the public write one, because
 the two are different problems: a form filled in by hand and a password being guessed. Ten
 attempts in fifteen minutes is more than a person mistyping a password needs and far less than a
