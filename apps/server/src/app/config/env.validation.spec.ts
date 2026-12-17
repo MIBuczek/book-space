@@ -40,11 +40,13 @@ describe('validateEnv', () => {
 });
 
 /**
- * The template is the documented first-run path — "copy it and fill in the values" — so it has
- * to pass the validation it is the template for. It did not: `JWT_SECRET` carried a
- * 30-character placeholder, one short of the minimum, so a copy that only filled in `DB_URI`
- * refused to boot with "JWT_SECRET must be at least 32 characters". Nothing caught it because
- * the validator and the file were never compared; this is that comparison.
+ * The template is the documented first-run path — "copy it and fill in the values" — so the two
+ * files have to agree about which variables are required.
+ *
+ * It used to ship a 32-character placeholder secret, which passed validation and was therefore
+ * a signing key published in this repository: a copy deployed anywhere became forgeable. The
+ * template now ships no value, the validator refuses the values the documentation used to
+ * carry, and these tests are the comparison between the two files.
  */
 describe('the environment template', () => {
   const readTemplate = (): Record<string, string> => {
@@ -65,11 +67,65 @@ describe('the environment template', () => {
     const template = readTemplate();
 
     expect(template['DB_URI']).toMatch(/^mongodb(\+srv)?:\/\//);
-    expect(template['JWT_SECRET']).toBeDefined();
   });
 
-  it('passes the validation, so a copy of it boots', () => {
-    expect(() => validateEnv(readTemplate())).not.toThrow();
+  // The template deliberately ships no secret. A value here would be one more published key,
+  // and the copy it produces would boot with a signature anyone can forge.
+  it('ships no JWT_SECRET value', () => {
+    expect(readTemplate()['JWT_SECRET']).toBe('');
+  });
+
+  it('refuses a copy of the template until the secret is filled in', () => {
+    expect(() => validateEnv(readTemplate())).toThrow(/JWT_SECRET/);
+  });
+
+  it('boots once a generated secret is supplied', () => {
+    const copy = {...readTemplate(), JWT_SECRET: 'f'.repeat(64)};
+
+    expect(() => validateEnv(copy)).not.toThrow();
+  });
+});
+
+/**
+ * A placeholder that satisfies the length rule is the defect this check exists for: it is a
+ * secret everybody reading the repository already has, and `RolesGuard` trusts the token's
+ * claims, so it mints an administrator as readily as a real key does.
+ */
+describe('validateEnv placeholder secrets', () => {
+  const withSecret = (secret: string) => ({DB_URI: VALID_URI, JWT_SECRET: secret});
+
+  it('rejects the placeholder the template used to ship', () => {
+    expect(() => validateEnv(withSecret('dev-only-placeholder-replace-with-openssl-rand-hex-32'))).toThrow(
+      /placeholder/
+    );
+  });
+
+  it('rejects the placeholder the compose file used to default to', () => {
+    expect(() =>
+      validateEnv(withSecret('change-me-to-a-long-random-value-at-least-32-chars'))
+    ).toThrow(/placeholder/);
+  });
+
+  // The comparison is normalised, so a deployment that upper-cases or pads the value is caught
+  // too — an environment file edited by hand is exactly where that happens.
+  it('rejects a placeholder in any case, with surrounding whitespace', () => {
+    expect(() => validateEnv(withSecret('  CHANGEME  '))).toThrow(/placeholder/);
+  });
+
+  it('names the variable and the command that fixes it', () => {
+    expect(() => validateEnv(withSecret('secret'))).toThrow(/JWT_SECRET/);
+    expect(() => validateEnv(withSecret('secret'))).toThrow(/openssl rand -hex 32/);
+  });
+
+  it('accepts a generated secret', () => {
+    expect(() => validateEnv(withSecret('9f2c'.repeat(16)))).not.toThrow();
+  });
+
+  // The test harness, the e2e backend and the specs all use fixed development secrets. They
+  // are not published as deployment values, so they must keep working.
+  it('accepts the fixed secrets the test harnesses use', () => {
+    expect(() => validateEnv(withSecret('integration-test-secret-value-32-chars-min'))).not.toThrow();
+    expect(() => validateEnv(withSecret('end-to-end-jwt-secret-value-32-characters'))).not.toThrow();
   });
 });
 

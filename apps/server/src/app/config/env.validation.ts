@@ -136,6 +136,30 @@ class EnvironmentVariables {
 }
 
 /**
+ * Values that this repository publishes as documentation.
+ *
+ * Every one of them is long enough to satisfy the length rule, which is exactly the problem: a
+ * copy-pasted placeholder is a signing key anybody can read, and `RolesGuard` trusts whatever
+ * the token claims. `JWT_SECRET` is the only variable where "it boots" and "it is safe" are
+ * different questions, so the placeholder list is a boot-time check rather than a comment.
+ */
+const PLACEHOLDER_SECRETS = new Set([
+  'dev-only-placeholder-replace-with-openssl-rand-hex-32',
+  'change-me-to-a-long-random-value-at-least-32-chars',
+  'changeme',
+  'change-me',
+  'jwt-secret',
+  'password',
+  'replace-me',
+  'secret',
+  'your-secret',
+]);
+
+/** The submitted secret in the form the placeholder check compares: trimmed, lower-cased. */
+const normalisedSecret = (secret: unknown): string =>
+  typeof secret === 'string' ? secret.trim().toLowerCase() : '';
+
+/**
  * Validates the merged environment at startup. Without this, a missing variable
  * is passed to JwtModule/Mongoose as `undefined` and the app boots in a state
  * that only fails once a request arrives.
@@ -144,10 +168,17 @@ export function validateEnv(config: Record<string, unknown>) {
   const validated = plainToInstance(EnvironmentVariables, config, {enableImplicitConversion: true});
   const errors = validateSync(validated, {skipMissingProperties: false});
 
-  if (errors.length > 0) {
-    const details = errors.map(error => Object.values(error.constraints ?? {}).join(', ')).join('; ');
+  const details = errors.map(error => Object.values(error.constraints ?? {}).join(', '));
+  if (PLACEHOLDER_SECRETS.has(normalisedSecret(validated.JWT_SECRET))) {
+    details.push(
+      'JWT_SECRET is a placeholder published in this repository, so anyone could sign a token ' +
+        'with it; generate a real secret with `openssl rand -hex 32`'
+    );
+  }
+
+  if (details.length > 0) {
     throw new Error(
-      `Invalid environment configuration: ${details}. ` +
+      `Invalid environment configuration: ${details.join('; ')}. ` +
         'Copy apps/server/.env.example to apps/server/.env and fill in the values.'
     );
   }

@@ -115,6 +115,17 @@ export PATH="$HOME/.local/bin:$PATH"
 switching the project to npm or pnpm: `yarn.lock` v1 is not readable by them, and CI uses
 `yarn install --frozen-lockfile`.
 
+**`JWT_SECRET` has no default anywhere, and the boot check rejects the values the docs carry.**
+`docker-compose.yml` uses `${JWT_SECRET:?…}`, so compose refuses to start rather than falling back
+to a published string, and `apps/server/.env.example` ships the key empty. `validateEnv` also
+compares the trimmed, lower-cased value against a list of placeholders from this repository and
+refuses those by name (#249). The reason is that a placeholder long enough to satisfy
+`MinLength(32)` boots perfectly and is a signing key anybody reading the repo already has, which
+is a full auth bypass: `RolesGuard` trusts the token's claims. The fixed development secrets in
+`mongo-test-context.ts` and the `ui-e2e` backend are deliberately *not* on the list, so the
+harnesses keep booting; do not "simplify" the check into a pattern that matches anything
+containing `test`.
+
 ## Constraints that are easy to get wrong
 
 - **Always set `NX_NO_CLOUD=true`.** CI does. The `nx-cloud` client was removed in Stage 0;
