@@ -26,6 +26,8 @@ const ROUTES: Routes = [
   // An admin tab declares its key as `data.title`, which is where `ADMIN_TABS` keeps its label.
   { path: 'tabbed', data: { title: 'admin.tabs.calendar' }, component: PageComponent },
   { path: 'untitled', component: PageComponent },
+  // A `data.title` that is not a string is not a key; the route falls back like an untitled one.
+  { path: 'odd-title', data: { title: 42 }, component: PageComponent },
 ];
 
 const setup = async (tenant: ITenant | null = testTenant()) => {
@@ -90,6 +92,25 @@ describe('I18nTitleStrategy', () => {
     await navigate('/untitled');
 
     expect(title.getTitle()).toBe('Example Sports');
+  });
+
+  it('ignores a data.title that is not a string', async () => {
+    const { title, navigate } = await setup();
+
+    await navigate('/odd-title');
+
+    expect(title.getTitle()).toBe('Example Sports');
+  });
+
+  // Every navigation replaces the subscription, so the tab cannot keep the previous page's name.
+  it('replaces the previous title on a later navigation', async () => {
+    const { title, navigate } = await setup();
+
+    await navigate('/titled');
+    expect(title.getTitle()).toBe('Kalendarz rezerwacji obiektów · Example Sports');
+
+    await navigate('/tabbed');
+    expect(title.getTitle()).toBe('Kalendarz · Example Sports');
   });
 
   it('uses the product name when no tenant is configured', async () => {

@@ -2211,13 +2211,35 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   `core/title-strategy.ts` overrides the router's `DefaultTitleStrategy`, which would otherwise put
   the raw key in the tab (`calendar.title`). Public routes declare `title: 'calendar.title'`; admin
   tabs declare `data.title`, which is where `ADMIN_TABS` already kept its label key, so the title
-  list and the tab list cannot disagree. The title is written from an `effect`, not inside
-  `updateTitle`, because the language can change without a navigation: `instant` reads the
-  translation service's signals, so the effect re-runs on a switch. Two traps: `TitleStrategy`
-  carries no `Title` member in Angular 22 (the default strategy injects its own), and its
-  `buildTitle` reads the title out of `data` under a private symbol while walking `children` — so
-  the spec drives the real router instead of hand-building a `RouterStateSnapshot`, which would
-  have to reproduce an internal representation and would then pass whatever the strategy did.
+  list and the tab list cannot disagree. `TitleStrategy` carries no `Title` member in Angular 22
+  (the default strategy injects its own), and `buildTitle` reads the title out of `data` under a
+  private symbol while walking `children` — so the spec drives the real router instead of
+  hand-building a `RouterStateSnapshot`, which would have to reproduce an internal representation
+  and would then pass whatever the strategy did.
+
+  Four traps, and every one of them is invisible to the unit spec — they were found by loading the
+  built bundle:
+
+  - **The strategy must not inject anything that reaches `HttpClient`, in a field or a
+    constructor.** The router builds it *while* `HttpClient` is under construction (an interceptor
+    injects the `Router`, so `HttpClient → interceptor → Router → TitleStrategy`), so a
+    `TenantStore` or `TranslateService` field closes the loop with `NG0200`. The loader swallows
+    that error and resolves with no translations, so the whole app renders raw keys and the only
+    trace is a `console.warn` from the loader. Resolve both through `inject(Injector).get(...)` on
+    use instead; `Title` and `DestroyRef` are safe, they reach only the document.
+  - **Resolve the key with `stream`, not `instant`.** `instant` answers with the key itself while
+    no catalogue is loaded — which is exactly the state during the router's initial navigation,
+    since the language initializer has not run yet — and it never re-emits. `stream` emits the
+    translation when it arrives and re-emits on a language change, so the tab follows a switch
+    without a navigation.
+  - **Write the title from the subscription, not from an `effect`.** A zoneless app flushes an
+    effect on the next change-detection pass, and a navigation that changes no component state
+    schedules none — the tab then keeps the *previous* page's title. The page subscription writes
+    immediately; the tenant name arrives later through a signal, so it is applied when it arrives
+    and re-renders the title then, rather than gating the page name on it.
+  - **`updateTitle` runs on every `NavigationEnd`, not only the first.** The instrumentation that
+    proved it (a `<pre>` per call, one line per click) is the only way to see it: the tab title
+    looks identical whether the second navigation was ignored or the write was dropped.
 - **Sign-in has its own budget, and a successful sign-in clears it (#251).** `RateLimitGuard` is
   attached to `POST /auth/sign-in` with `@RateLimit('sign-in')`; the scope decides which settings
   the guard reads (`SIGN_IN_RATE_LIMIT`, 10 per 15 min) and prefixes the counter keys, so a burst
