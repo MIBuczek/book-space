@@ -23,9 +23,10 @@ services:
       - mongo
     environment:
       DB_URI: mongodb://mongo:27017/book_space
-      # Override in a real deployment. At least 32 characters, as the server
-      # validates at boot.
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-value-at-least-32-chars}
+      # Required, with no fallback: a default here would be a signing key published in the
+      # repository. Compose refuses to start when it is unset or empty.
+      #   JWT_SECRET="$(openssl rand -base64 48)" docker compose up --build
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to a random value, e.g. openssl rand -base64 48}
       PORT: '3000'
       # Seed the twelve reference facilities on first start. Off by default; the
       # seed is authoritative and overwrites an administrator's facility edits.

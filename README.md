@@ -62,7 +62,13 @@ credentials are still in git history):
 
 ```bash
 cp apps/server/.env.example apps/server/.env
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> apps/server/.env
 ```
+
+The template ships no `JWT_SECRET` on purpose. A placeholder long enough to pass validation is a
+signing key anyone who reads this repository could use to mint an administrator token, so the API
+refuses to start on an empty value or on any value the documentation carries. The `printf` appends
+a real one; the file is read in order and the last `JWT_SECRET` wins.
 
 | Key                            | Required | Purpose                                                                                                                                                                  |
 | ------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -211,6 +217,7 @@ Then the API's configuration and some data:
 
 ```bash
 cp apps/server/.env.example apps/server/.env
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> apps/server/.env
 npx nx run demo-data:run -- --target "mongodb://localhost:27017/book_space"
 yarn start:all
 ```
@@ -218,13 +225,13 @@ yarn start:all
 `yarn start:all` puts the UI on http://localhost:4200 and the API on
 http://localhost:3000/api. Use `yarn start:ui` or `yarn start:server` for one of them.
 
-The `.env` template boots as it is: a localhost `DB_URI` and a development `JWT_SECRET` of the
-minimum accepted length. Without it the API refuses to start with `Invalid environment
-configuration: DB_URI …, JWT_SECRET …` — the check runs before the server listens, so that
-message is the whole symptom and there is no half-started server behind it. `apps/server/.env`
-is gitignored and `apps/server/.env.example` is the template; `JWT_SECRET` must be at least 32
-characters (`openssl rand -hex 32`), and the placeholder is a development value that any
-deployment someone else can reach must replace.
+The `.env` template provides a localhost `DB_URI` and every optional setting, but no secret.
+Without one the API refuses to start with `Invalid environment configuration: JWT_SECRET should
+not be empty …` — the check runs before the server listens, so that message is the whole symptom
+and there is no half-started server behind it. `apps/server/.env` is gitignored and
+`apps/server/.env.example` is the template; `JWT_SECRET` must be at least 32 characters
+(`openssl rand -hex 32`) and must not be a value from this repository, because the boot check
+rejects those by name: a published key signs a token exactly as well as a secret one.
 
 The UI dev server proxies `/api` to `http://localhost:3000` (see `apps/ui/proxy.conf.json`), so
 the browser talks to a single origin.

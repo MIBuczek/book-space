@@ -23,7 +23,8 @@ SISK_CONTACT_EMAIL=biuro@sisk-siechnice.pl
 
 `apps/server/.env` is not committed — it was purged from history in #61 and is now gitignored,
 with `apps/server/.env.example` as the template. The server validates `DB_URI` and
-`JWT_SECRET` at boot and refuses to start with a message naming what is wrong. Rotate the
+`JWT_SECRET` at boot and refuses to start with a message naming what is wrong, including a
+`JWT_SECRET` that is a placeholder published in this repository — generate one per environment. Rotate the
 legacy MongoDB user and JWT secret if that has not already been done (research.md R3). The
 full key list, including the mail variables, is in the
 [README](../README.md#configuration).
