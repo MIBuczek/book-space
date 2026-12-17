@@ -27,7 +27,11 @@ paths:
   /:
     get:
       tags: [system]
-      summary: Health message
+      summary: Build banner
+      description: >
+        The deployed build, for an operator who needs to know which image is serving. This is
+        **not** a health check: it touches no dependency, so it answers `200` whether MongoDB is
+        reachable or not. `GET /health` is the probe (#259).
       responses:
         '200':
           description: Service banner
@@ -43,6 +47,32 @@ paths:
                       The deployed build, `1.0.0+<commit count>`. Stamped at build time and
                       shared with the UI footer, so the two report the same build.
                     example: 1.0.0+63
+
+  /health:
+    get:
+      tags: [system]
+      summary: Readiness probe
+      description: >
+        What App Service's `healthCheckPath` polls (`infra/bicep/modules/app-service.bicep`), on
+        both the site and the slot. Credential-free, because a probe has no token, and the body
+        carries nothing a caller could not already infer from whether the API answers. The check
+        is a real ping to MongoDB with a two-second timeout, so an instance whose process is up
+        but whose database is unreachable answers `503` and is taken out of rotation (#259).
+      responses:
+        '200':
+          description: The database answered a ping
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: >
+            The database did not answer — the connection is closed, the ping failed, or it did
+            not settle within the probe timeout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
 
   /tenant:
     get:
@@ -1060,6 +1090,21 @@ components:
         canWriteClients: {type: boolean}
         canWriteFacilities: {type: boolean}
         canSendFacilityMessages: {type: boolean}
+
+    Health:
+      description: >
+        The readiness probe body (#259). Two fields and no more: a probe reads the status code,
+        and an operator reads `db` to tell "the process is up, the database is not" from "nothing
+        is listening". Nothing here can carry a connection string or a driver message.
+      type: object
+      required: [status, db]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        db:
+          type: string
+          enum: [up, down]
 
     Tenant:
       description: >

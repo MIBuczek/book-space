@@ -18,6 +18,7 @@ import {validateEnv} from './config/env.validation';
 import {LoggingModule} from './logging/logging.module';
 import {SecurityModule} from './security/security.module';
 import {TenantModule} from './tenant/tenant.module';
+import {HealthModule} from './health/health.module';
 
 @Module({
   imports: [
@@ -44,7 +45,8 @@ import {TenantModule} from './tenant/tenant.module';
     ClientModule,
     BuildingModule,
     ReportingModule,
-    TenantModule
+    TenantModule,
+    HealthModule
   ],
   controllers: [AppController],
   providers: [AppService]

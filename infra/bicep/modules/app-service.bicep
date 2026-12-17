@@ -159,6 +159,11 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = {
       acrUserManagedIdentityID: acrPullIdentityId
       alwaysOn: true
       ftpsState: 'Disabled'
+      // Readiness, not liveness (#259): the endpoint pings MongoDB, so a `503` means the
+      // instance cannot serve requests even though its process is up. App Service takes an
+      // instance that fails this path out of rotation and refuses a swap onto it, which is the
+      // signal the release flow previously had none of.
+      healthCheckPath: '/api/health'
     }
   }
 }
@@ -193,6 +198,10 @@ resource uiApp 'Microsoft.Web/sites@2023-12-01' = {
       acrUserManagedIdentityID: acrPullIdentityId
       alwaysOn: true
       ftpsState: 'Disabled'
+      // Deliberately no `healthCheckPath`: the frontend is static nginx, and the only probe
+      // worth making through it (`/api/health`) would mark the UI unhealthy whenever the API
+      // is — a restart of nginx cannot fix a database. The API's own health check covers that
+      // half, and the release smoke test covers the proxy path end to end.
     }
   }
 }
@@ -277,6 +286,9 @@ resource apiSlot 'Microsoft.Web/sites/slots@2023-12-01' = {
       acrUserManagedIdentityID: acrPullIdentityId
       alwaysOn: true
       ftpsState: 'Disabled'
+      // The slot carries the same path as the site: a swap must not promote an instance the
+      // health check never judged, and the release deploys to the slot first (#259).
+      healthCheckPath: '/api/health'
     }
   }
 }
