@@ -58,6 +58,10 @@ export async function createMongoTestContext(): Promise<MongoTestContext> {
   // when `AppModule` is imported below, so a later change would have no effect.
   process.env.PUBLIC_RATE_LIMIT = process.env.PUBLIC_RATE_LIMIT ?? '100000';
   process.env.NOTIFICATION_QUOTA = process.env.NOTIFICATION_QUOTA ?? '100000';
+  // The sign-in budget (#251) is ten attempts per fifteen minutes, and the auth specs sign in
+  // more often than that from one address. Raised here for the same reason as the two above,
+  // and the dedicated throttle spec sets its own small value *before* this runs.
+  process.env.SIGN_IN_RATE_LIMIT = process.env.SIGN_IN_RATE_LIMIT ?? '100000';
 
   const [{Test}, {AppModule}, {getConnectionToken}, {configureApp}] = await Promise.all([
     import('@nestjs/testing'),

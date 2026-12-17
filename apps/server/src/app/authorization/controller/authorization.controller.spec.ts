@@ -2,7 +2,9 @@ import {Test, TestingModule} from '@nestjs/testing';
 import {JwtService} from '@nestjs/jwt';
 import {getModelToken} from '@nestjs/mongoose';
 import {AuthGuard} from '@nestjs/passport';
-import {Response} from 'express';
+import {Request, Response} from 'express';
+import {SignInThrottle} from '../../security/rate-limit/sign-in-throttle.service';
+import {RateLimitGuard} from '../../security/rate-limit/rate-limit.guard';
 import {AuthorizationController} from './authorization.controller';
 import {AuthorizationService} from '../service/authorization.service';
 import {serializeUser} from '../../users/models/user.serializer';
@@ -20,6 +22,10 @@ describe('AuthorizationController', () => {
   let controller: AuthorizationController;
   let service: {signIn: jest.Mock};
   let jwt: {signAsync: jest.Mock};
+  let throttle: {reset: jest.Mock};
+
+  /** The address the throttle resets by; the value only has to be stable. */
+  const request = {ip: '10.0.0.1'} as unknown as Request;
 
   const user = {
     _id: 'user-1',
@@ -32,6 +38,7 @@ describe('AuthorizationController', () => {
   beforeEach(async () => {
     service = {signIn: jest.fn()};
     jwt = {signAsync: jest.fn().mockResolvedValue('signed.jwt.token')};
+    throttle = {reset: jest.fn()};
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthorizationController],
@@ -39,9 +46,15 @@ describe('AuthorizationController', () => {
         {provide: AuthorizationService, useValue: service},
         {provide: getModelToken('User'), useValue: {create: jest.fn(), find: jest.fn(), findOne: jest.fn()}},
         {provide: JwtService, useValue: jwt},
+        {provide: SignInThrottle, useValue: throttle},
       ],
     })
       .overrideGuard(AuthGuard('jwt'))
+      .useValue({canActivate: () => true})
+      // `sign-in` carries `RateLimitGuard` since #251. Nest resolves a route guard when the
+      // controller is compiled, even for a spec that calls the handler directly, so it has to be
+      // stubbed here: this spec is about the controller, and the limiter has its own specs.
+      .overrideGuard(RateLimitGuard)
       .useValue({canActivate: () => true})
       .compile();
 
@@ -51,7 +64,7 @@ describe('AuthorizationController', () => {
   it('returns the user, its capabilities and a token on sign-in', async () => {
     service.signIn.mockResolvedValue(user);
 
-    const result = await controller.signIn({email: user.email, password: 'correct horse battery'} as never);
+    const result = await controller.signIn({email: user.email, password: 'correct horse battery'} as never, request);
 
     expect(result).toEqual({
       user: {...serializeUser(user), capabilities: capabilitiesFor('ADMIN')},
@@ -64,19 +77,34 @@ describe('AuthorizationController', () => {
     // from the body, a caller could make the menu offer tabs the API will refuse.
     service.signIn.mockResolvedValue({...user, role: 'EMPLOYEE' as const});
 
-    const result = await controller.signIn({
-      email: user.email,
-      password: 'correct horse battery',
-      role: 'ADMIN',
-    } as never);
+    const result = await controller.signIn(
+      {email: user.email, password: 'correct horse battery', role: 'ADMIN'} as never,
+      request
+    );
 
     expect(result.user.capabilities).toEqual(capabilitiesFor('EMPLOYEE'));
+  });
+
+  // The limiter counts every attempt because the guard runs first, so the success is what has
+  // to undo them (#251). A reset before the service runs would clear the counter for a wrong
+  // password too, which is the guesser's allowance.
+  it('clears the sign-in throttle only after a successful sign-in', async () => {
+    service.signIn.mockResolvedValue(user);
+    await controller.signIn({email: user.email, password: 'correct horse battery'} as never, request);
+    expect(throttle.reset).toHaveBeenCalledWith('10.0.0.1', user.email);
+
+    throttle.reset.mockClear();
+    service.signIn.mockRejectedValue(new Error('Invalid e-mail or password'));
+    await expect(
+      controller.signIn({email: user.email, password: 'wrong password'} as never, request)
+    ).rejects.toThrow();
+    expect(throttle.reset).not.toHaveBeenCalled();
   });
 
   it('never returns the password hash', async () => {
     service.signIn.mockResolvedValue({...user, password: '$2b$10$abcdefghijklmnopqrstuv'});
 
-    const result = await controller.signIn({email: user.email, password: 'correct horse battery'} as never);
+    const result = await controller.signIn({email: user.email, password: 'correct horse battery'} as never, request);
 
     expect(result.user).not.toHaveProperty('password');
   });
@@ -84,7 +112,7 @@ describe('AuthorizationController', () => {
   it('signs a payload carrying the id, e-mail and role', async () => {
     service.signIn.mockResolvedValue(user);
 
-    await controller.signIn({email: user.email, password: 'correct horse battery'} as never);
+    await controller.signIn({email: user.email, password: 'correct horse battery'} as never, request);
 
     // The role is in the payload because `RolesGuard` reads it off `request.user`,
     // which `JwtStrategy` populates from this payload. A token without it would let
@@ -98,7 +126,7 @@ describe('AuthorizationController', () => {
     // one, because `RolesGuard` trusts whatever the token says.
     service.signIn.mockResolvedValue({...user, role: 'EMPLOYEE' as const});
 
-    await controller.signIn({email: user.email, password: 'correct horse battery', role: 'ADMIN'} as never);
+    await controller.signIn({email: user.email, password: 'correct horse battery', role: 'ADMIN'} as never, request);
 
     expect(jwt.signAsync).toHaveBeenCalledWith(expect.objectContaining({role: 'EMPLOYEE'}));
   });

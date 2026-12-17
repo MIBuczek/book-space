@@ -29,8 +29,8 @@ const form = (overrides: Partial<IUserFormValue> = {}): IUserFormValue => ({
   firstName: 'Anna',
   lastName: 'Nowak',
   email: 'anna@example.com',
-  password: 'secret1',
-  recheckPassword: 'secret1',
+  password: 'secret1-passphrase',
+  recheckPassword: 'secret1-passphrase',
   ...overrides,
 });
 
@@ -140,6 +140,16 @@ describe('validateUserForm', () => {
     expect(validateUserForm(form({password: '', recheckPassword: ''}), false, t).password).toBeDefined();
   });
 
+  // The floor is the server's (#251): eleven characters is refused here, so the form says so
+  // before the round trip rather than surfacing a generic failure afterwards.
+  it('refuses an eleven-character password and accepts twelve', () => {
+    const eleven = 'a'.repeat(11);
+    const twelve = 'a'.repeat(12);
+
+    expect(validateUserForm(form({password: eleven, recheckPassword: eleven}), false, t).password).toBeDefined();
+    expect(validateUserForm(form({password: twelve, recheckPassword: twelve}), false, t).password).toBeUndefined();
+  });
+
   it('does not require a password on edit, because blank means unchanged', () => {
     const errors = validateUserForm(form({password: '', recheckPassword: ''}), true, t);
     expect(errors.password).toBeUndefined();
@@ -147,7 +157,7 @@ describe('validateUserForm', () => {
 
   it('requires the confirmation to match whenever a password is supplied', () => {
     expect(
-      validateUserForm(form({password: 'secret1', recheckPassword: 'secret2'}), true, t).recheckPassword
+      validateUserForm(form({password: 'secret1-passphrase', recheckPassword: 'secret2-passphrase'}), true, t).recheckPassword
     ).toBeDefined();
   });
 
@@ -177,8 +187,8 @@ describe('buildCreateRequest', () => {
 
   it('always includes the password pair', () => {
     const request = buildCreateRequest(form());
-    expect(request.password).toBe('secret1');
-    expect(request.recheckPassword).toBe('secret1');
+    expect(request.password).toBe('secret1-passphrase');
+    expect(request.recheckPassword).toBe('secret1-passphrase');
   });
 });
 
@@ -190,9 +200,9 @@ describe('buildUpdateRequest', () => {
   });
 
   it('includes the password pair when a new password is typed', () => {
-    const request = buildUpdateRequest(form({password: 'newpass', recheckPassword: 'newpass'}));
-    expect(request.password).toBe('newpass');
-    expect(request.recheckPassword).toBe('newpass');
+    const request = buildUpdateRequest(form({password: 'new-passphrase', recheckPassword: 'new-passphrase'}));
+    expect(request.password).toBe('new-passphrase');
+    expect(request.recheckPassword).toBe('new-passphrase');
   });
 
   it('omits the city for an administrator and the empty assignment list', () => {

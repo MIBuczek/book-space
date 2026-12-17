@@ -74,6 +74,17 @@ export class RateLimitStore {
   }
 
   /**
+   * Drops one window.
+   *
+   * Used by the sign-in throttle to give a caller who has just proved their password a clean
+   * slate (#251). A successful sign-in is the one event that should undo accumulated failures,
+   * and it is the only caller: nothing else in the application clears a counter early.
+   */
+  forget(key: string): void {
+    this.windows.delete(key);
+  }
+
+  /**
    * Evicts windows whose reset time has passed.
    *
    * Without this the map grows by one entry per distinct IP or address seen and never shrinks,

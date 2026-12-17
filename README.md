@@ -93,6 +93,8 @@ a real one; the file is read in order and the last `JWT_SECRET` wins.
 | `NOTIFICATION_QUOTA`           | no       | Outbound messages allowed per recipient address per window (FR-050). Defaults to `20`; `0` disables the check.                                                           |
 | `NOTIFICATION_QUOTA_WINDOW_MS` | no       | The outbound-quota window in milliseconds. Defaults to `3600000` (1 hour).                                                                                               |
 | `TRUST_PROXY`                  | no       | Which peers may report the client address, and therefore what the rate limit counts against. Unset trusts `loopback,linklocal,uniquelocal` — correct for both shipped topologies. A hop count (`1`) or `false` also work; `true` is refused at boot because it lets a caller choose its own key (issue #250). |
+| `SIGN_IN_RATE_LIMIT`           | no       | Sign-in attempts allowed per window, per client address and per submitted e-mail (issue #251). Defaults to `10`; `0` disables the check. A successful sign-in clears the caller's counters. |
+| `SIGN_IN_RATE_LIMIT_WINDOW_MS` | no       | The sign-in window in milliseconds. Defaults to `900000` (15 minutes).                                                                                                    |
 
 The server validates the environment at boot and refuses to start with a message naming what
 is wrong, rather than failing later inside `JwtModule` or `MongooseModule`. `DB_URI` and
@@ -106,6 +108,14 @@ Service, behind that platform's front end too). Left unset it trusts the private
 Express skips those hops and keys on the first public address — the client. Without it the guard
 counts the nginx address, which means one bucket for every visitor: twelve booking requests per
 ten minutes for the whole site, and twelve junk requests to lock the public form for everyone.
+
+Sign-in has its own budget (`SIGN_IN_RATE_LIMIT`), separate from the public write one, because
+the two are different problems: a form filled in by hand and a password being guessed. Ten
+attempts in fifteen minutes is more than a person mistyping a password needs and far less than a
+password spray needs to be useful. A `429` carries `retryAfterSeconds`; a **successful** sign-in
+clears the caller's counters, so the limit punishes guessing rather than a typo. New passwords
+must be at least 12 characters (`UserDto`); the sign-in form still accepts 6, so an account
+created under the old rule can sign in and change its password instead of being locked out.
 
 `SEED_REFERENCE_DATA` must be exactly `true`. Any other value (including `false`) leaves the
 seed off — a boolean field would be coerced with `Boolean(value)` where `Boolean('false')` is

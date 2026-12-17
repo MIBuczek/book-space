@@ -29,8 +29,12 @@ export class UserDto implements Pick<User, 'firstName' | 'lastName' | 'password'
   })
   lastName!: string;
 
-  @Validator.MinLength(6, {
-    message: 'Minimal number of characters is 6.'
+  // Twelve, not six (#251): the old floor allowed a password that a single GPU guesses in
+  // seconds, and this is the only place a new password is chosen. The sign-in DTO keeps its
+  // six-character floor, so an account created under the old rule can still sign in and change
+  // its password rather than being locked out by a rule that did not exist when it was made.
+  @Validator.MinLength(12, {
+    message: 'Minimal number of characters is 12.'
   })
   @Validator.MaxLength(30, {
     message: 'Maximal number of characters is 30.'
@@ -95,8 +99,10 @@ export class UpdateUserDto {
   @Validator.MaxLength(125, {message: 'Maximal number of characters is 125.'})
   lastName?: string;
 
+  // The same twelve-character floor as a create (#251), and only when a password is supplied:
+  // an update that omits it leaves the stored hash alone.
   @Validator.IsOptional()
-  @Validator.MinLength(6, {message: 'Minimal number of characters is 6.'})
+  @Validator.MinLength(12, {message: 'Minimal number of characters is 12.'})
   @Validator.MaxLength(30, {message: 'Maximal number of characters is 30.'})
   password?: string;
 
