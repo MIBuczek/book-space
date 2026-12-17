@@ -1,0 +1,67 @@
+# Dependency updates (#253).
+#
+# Two ecosystems: the Yarn workspace and the actions the workflows use. A pinned action is a
+# dependency like any other — a compromised tag is the same problem as a compromised package.
+#
+# The `ignore` entries are the three version ceilings `AGENTS.md` documents, not staleness:
+# Nx 24 empties the executors this workspace calls, NestJS 12 is unreachable while `@nx/nest`
+# peers `<12`, and TypeScript 7 is unreachable while Angular 22 peers `<6.1`. A Dependabot PR
+# that crosses one of them cannot be merged, so it is not opened.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Warsaw
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # One PR per framework rather than one per package: Angular's packages only work as a set,
+      # and the same is true of Nx's and Nest's.
+      angular:
+        patterns:
+          - '@angular/*'
+          - '@angular-eslint/*'
+          - angular-eslint
+          - '@ngx-translate/*'
+          - zone.js
+          - jest-preset-angular
+      nx:
+        patterns:
+          - nx
+          - '@nx/*'
+      nest:
+        patterns:
+          - '@nestjs/*'
+          - mongoose
+          - '@nestjs/mongoose'
+      dev-minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: nx
+        versions: ['24.x']
+      - dependency-name: '@nx/*'
+        versions: ['24.x']
+      - dependency-name: '@nestjs/*'
+        versions: ['12.x']
+      - dependency-name: typescript
+        versions: ['7.x']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Warsaw
+    commit-message:
+      prefix: chore

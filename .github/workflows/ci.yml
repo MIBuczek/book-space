@@ -206,13 +206,32 @@ jobs:
       - name: Fail if the previous tenant's brand reappears in source
         run: node tools/scan-brand.js
 
+  # The production dependency tree only (#253). `yarn audit` reports every path in the whole
+  # tree — 500+ findings, almost all of them in build tooling that never ships — so a gate on the
+  # full tree is one nobody can satisfy. `--groups dependencies` restricts it to what the server
+  # image installs with `--production`, which is the set an attacker can reach at runtime.
+  #
+  # It needs no `yarn install`: the audit reads `yarn.lock` and asks the registry, which also
+  # keeps it from paying the `mongodb-memory-server` postinstall download.
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fail if a runtime dependency has a high or critical advisory
+        run: yarn audit --groups dependencies --level high
+
   # Single required check for branch protection. It fails unless every job above
   # succeeded, which keeps the ruleset stable when jobs are added or renamed.
   gate:
     name: CI
     runs-on: ubuntu-latest
     if: always()
-    needs: [lint, test, build, e2e, secrets]
+    needs: [lint, test, build, e2e, secrets, dependencies]
     steps:
       - name: Check every job succeeded
         env:
@@ -222,7 +241,7 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ',') }}
         run: |
           echo "results: $RESULTS"
-          if [ "$RESULTS" != "success,success,success,success,success" ]; then
+          if [ "$RESULTS" != "success,success,success,success,success,success" ]; then
             echo "::error::One or more required jobs did not succeed."
             exit 1
           fi

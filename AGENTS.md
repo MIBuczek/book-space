@@ -77,6 +77,39 @@ The `test` list must name every project with a `test` target, including the shar
 `--projects=server,ui` silently skips `date-time`, `booking-rules`, `reporting`, `version` and
 `migration`, so a change to one of those would pass unnoticed. CI runs the same list.
 
+## Dependency hygiene
+
+- **`yarn audit` reports the whole tree, and the whole tree cannot be clean.** It lists every
+  *path*, so one advisory in `semver` appears under dozens of parents; the count was 529 before
+  #253 and 389 after, and the remainder is build tooling (Nx, webpack, terser, cypress) that never
+  ships. The number that matters is `yarn audit --groups dependencies` — the tree the server image
+  installs with `--production`. That number is **0**, and `Dependency audit` in CI fails the build
+  if it stops being 0. Do not "fix" the gate by widening it to the full tree: a check nobody can
+  satisfy gets skipped or silenced, and then it protects nothing.
+- **`axios` is a devDependency, and that is a security decision.** Only `apps/server-e2e` imports
+  it; it sat in `dependencies` (and therefore in the runtime image) because nobody checked. Moving
+  it removed `form-data` and `follow-redirects` from the production tree along with it. When
+  adding a package, check which project imports it: a test-only package in `dependencies` ships an
+  attack surface nothing uses.
+- **`lodash` was removed entirely.** Nothing imports it; the only copy left arrives transitively
+  through `jsonwebtoken`, which is why the `resolutions` entry exists rather than a dependency.
+- **The four `resolutions` entries exist because the parent cannot be moved.** `jsonwebtoken`
+  pins `jws` and `semver` at ranges whose *resolved* versions were vulnerable, and
+  `@nestjs/platform-express` pins `multer`; all three are transitive, so the fix is an override
+  rather than a bump. `lodash` is there for the same reason. A resolution is invisible in
+  `package.json`'s dependency list — when a version looks stale in `yarn why`, check
+  `resolutions` before assuming the lockfile is wrong.
+- **Adding a CI job means editing three places, and the third is easy to miss.** The job itself,
+  `gate.needs`, and the **hardcoded `RESULTS` string** the gate compares against
+  (`success,success,...` — one `success` per job in `needs`, in order). A new job added to `needs`
+  without extending that string fails the gate on every PR with a message about a job that did
+  nothing wrong. The exact-match comparison is deliberate: `contains(..., 'failure')` would let a
+  *skipped* job through.
+- **Dependabot's `ignore` list is the version ceilings, not staleness.** `nx`/`@nx/*` 24,
+  `@nestjs/*` 12 and `typescript` 7 are unreachable (see "Version ceilings"), so a PR crossing one
+  of them could never merge. If a ceiling is ever lifted, lift its `ignore` entry in the same
+  commit — otherwise the first update that *becomes* possible never arrives.
+
 ## Docker
 
 `docker compose up --build` starts MongoDB, the API and the nginx-served UI on

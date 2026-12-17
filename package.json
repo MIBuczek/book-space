@@ -9,7 +9,8 @@
     "start:all": "nx run-many --target=serve --projects=ui,server",
     "build:all": "nx affected:build",
     "format": "nx format:write",
-    "lint": "nx run-many --target=lint --all"
+    "lint": "nx run-many --target=lint --all",
+    "audit:prod": "yarn audit --groups dependencies --level high"
   },
   "private": true,
   "engines": {
@@ -35,13 +36,11 @@
     "@nestjs/platform-express": "^11.2.8",
     "@ngx-translate/core": "^18.1.0",
     "@ngx-translate/http-loader": "^18.1.0",
-    "axios": "^1.0.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
-    "cookie-parser": "^1.4.6",
-    "lodash": "^4.17.21",
-    "mongoose": "^9.11.4",
+    "cookie-parser": "^1.4.7",
+    "mongoose": "^9.13.6",
     "passport": "^0.6.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
@@ -49,7 +48,7 @@
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.0",
     "tslib": "^2.3.0",
-    "validator": "^13.9.0",
+    "validator": "^13.15.35",
     "zone.js": "~0.16.0"
   },
   "devDependencies": {
@@ -92,6 +91,7 @@
     "@typescript-eslint/types": "^8.58.0",
     "@typescript-eslint/utils": "^8.58.0",
     "angular-eslint": "^22.6.0",
+    "axios": "^1.22.0",
     "cypress": "^16.2.1",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
@@ -112,5 +112,11 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.58.0",
     "webpack": "^5.112.2"
+  },
+  "resolutions": {
+    "jws": "^3.2.3",
+    "lodash": "^4.18.1",
+    "multer": "^2.5.0",
+    "semver": "^7.8.6"
   }
 }
