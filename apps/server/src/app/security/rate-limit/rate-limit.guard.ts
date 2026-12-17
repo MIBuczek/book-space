@@ -1,7 +1,9 @@
 import {CanActivate, ExecutionContext, HttpStatus, Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
+import {Reflector} from '@nestjs/core';
 import {Request} from 'express';
 import {RateLimitStore} from './rate-limit.store';
+import {RATE_LIMIT_SCOPE, RATE_LIMIT_SCOPES, TRateLimitScope, rateLimitKeys} from './rate-limit.scope';
 import {StructuredHttpException} from '../../config/structured-http-exception';
 
 /**
@@ -44,7 +46,8 @@ export class RateLimitGuard implements CanActivate {
 
   constructor(
     private readonly store: RateLimitStore,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly reflector: Reflector
   ) {}
 
   canActivate(context: ExecutionContext): boolean {
@@ -55,29 +58,32 @@ export class RateLimitGuard implements CanActivate {
       this.lastPrune = now;
     }
 
-    const {limit, windowMs} = this.settings();
+    // The route decides its budget (`@RateLimit('sign-in')`); an unmarked route is a public
+    // write, which is what every caller of this guard was before the scope existed.
+    const scope =
+      this.reflector.getAllAndOverride<TRateLimitScope>(RATE_LIMIT_SCOPE, [
+        context.getHandler(),
+        context.getClass()
+      ]) ?? 'public';
+    const {limit, windowMs} = this.settings(scope);
 
-    const ip = clientIp(request);
-    const ipVerdict = this.store.record(`ip:${ip}`, limit, windowMs, now);
-    if (!ipVerdict.allowed) {
-      throw this.tooManyRequests(ipVerdict.retryAfterSeconds);
-    }
-
-    const email = submittedEmail(request);
-    if (email) {
-      const emailVerdict = this.store.record(`email:${email}`, limit, windowMs, now);
-      if (!emailVerdict.allowed) {
-        throw this.tooManyRequests(emailVerdict.retryAfterSeconds);
+    // The address first: when both keys are over the limit, the cheaper refusal wins.
+    const keys = rateLimitKeys(scope, clientAddress(request), submittedEmail(request));
+    for (const key of keys) {
+      const verdict = this.store.record(key, limit, windowMs, now);
+      if (!verdict.allowed) {
+        throw this.tooManyRequests(verdict.retryAfterSeconds);
       }
     }
 
     return true;
   }
 
-  private settings(): IRateLimitConfig {
+  private settings(scope: TRateLimitScope): IRateLimitConfig {
+    const {limitKey, windowKey, limit, windowMs} = RATE_LIMIT_SCOPES[scope];
     return {
-      limit: this.numberFrom('PUBLIC_RATE_LIMIT', 12),
-      windowMs: this.numberFrom('PUBLIC_RATE_LIMIT_WINDOW_MS', 600_000)
+      limit: this.numberFrom(limitKey, limit),
+      windowMs: this.numberFrom(windowKey, windowMs)
     };
   }
 
@@ -127,7 +133,8 @@ export class RateLimitGuard implements CanActivate {
  * lets a caller pick their own key and walk around the limit, so the operator opts in by
  * configuring the proxy (see `spec.md` FR-048).
  */
-const clientIp = (request: Request): string => request.ip ?? request.socket?.remoteAddress ?? 'unknown';
+export const clientAddress = (request: Request): string =>
+  request.ip ?? request.socket?.remoteAddress ?? 'unknown';
 
 /**
  * The submitted sender address, lower-cased, or `null` when the body has none.

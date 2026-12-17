@@ -133,8 +133,8 @@ describe('UsersTableComponent', () => {
     setText(fixture, 'Imię', 'Anna', panel);
     setText(fixture, 'Nazwisko', 'Nowak', panel);
     setText(fixture, 'E-mail', 'anna@example.com', panel);
-    setText(fixture, 'Hasło', 'secret1', panel);
-    setText(fixture, 'Powtórz hasło', 'secret1', panel);
+    setText(fixture, 'Hasło', 'secret1-passphrase', panel);
+    setText(fixture, 'Powtórz hasło', 'secret1-passphrase', panel);
     setSelect(fixture, 'Rola', 'OFFICE');
     setSelect(fixture, 'Miasto', 'siechnice');
   };
@@ -225,8 +225,8 @@ describe('UsersTableComponent', () => {
     setText(fixture, 'Imię', 'Ada', panel);
     setText(fixture, 'Nazwisko', 'Admin', panel);
     setText(fixture, 'E-mail', 'ada@example.com', panel);
-    setText(fixture, 'Hasło', 'secret1', panel);
-    setText(fixture, 'Powtórz hasło', 'secret1', panel);
+    setText(fixture, 'Hasło', 'secret1-passphrase', panel);
+    setText(fixture, 'Powtórz hasło', 'secret1-passphrase', panel);
     pressButton(fixture, 'Zapisz', openPanel(fixture));
 
     const request = httpMock.expectOne('/api/users');

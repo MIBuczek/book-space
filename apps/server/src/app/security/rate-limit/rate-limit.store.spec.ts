@@ -71,6 +71,25 @@ describe('RateLimitStore', () => {
     expect(store.size()).toBe(1);
   });
 
+  // The sign-in throttle's clean slate (#251): one key goes, the rest stay. Clearing everything
+  // would hand a guesser a reset by succeeding on any account it happens to know.
+  it('forget() drops one window and leaves the others', () => {
+    store.record('sign-in:ip:10.0.0.1', 5, 1000, 0);
+    store.record('sign-in:email:a@example.com', 5, 1000, 0);
+
+    store.forget('sign-in:ip:10.0.0.1');
+
+    expect(store.size()).toBe(1);
+    expect(store.record('sign-in:ip:10.0.0.1', 5, 1000, 0).remaining).toBe(4);
+    expect(store.record('sign-in:email:a@example.com', 5, 1000, 0).remaining).toBe(3);
+  });
+
+  it('forget() of an absent key does nothing', () => {
+    store.record('a', 5, 1000, 0);
+    store.forget('nope');
+    expect(store.size()).toBe(1);
+  });
+
   it('clear() empties every window', () => {
     store.record('a', 5, 1000, 0);
     store.record('b', 5, 1000, 0);

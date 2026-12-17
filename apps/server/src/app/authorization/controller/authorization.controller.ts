@@ -1,8 +1,11 @@
-import {Body, Controller, Get, Post, Res, UseGuards} from '@nestjs/common';
+import {Body, Controller, Get, Post, Req, Res, UseGuards} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
 import {AuthorizationService} from '../service/authorization.service';
 import {LoginUserDto} from '../models/login-user-dto';
-import {Response} from 'express';
+import {Request, Response} from 'express';
+import {RateLimitGuard, clientAddress} from '../../security/rate-limit/rate-limit.guard';
+import {RateLimit} from '../../security/rate-limit/rate-limit.scope';
+import {SignInThrottle} from '../../security/rate-limit/sign-in-throttle.service';
 import {JwtService} from '@nestjs/jwt';
 import {serializeUser} from '../../users/models/user.serializer';
 import {JwtPayload} from '@models/jwt-payload.model';
@@ -15,7 +18,8 @@ import {IUserCapabilities} from '@models/user.model';
 export class AuthorizationController {
   constructor(
     private autService: AuthorizationService,
-    private jwtService: JwtService
+    private jwtService: JwtService,
+    private signInThrottle: SignInThrottle
   ) {}
 
   /**
@@ -30,10 +34,19 @@ export class AuthorizationController {
 
   /**
    * Sign in user controller method.
+   *
+   * Throttled per address and per submitted e-mail (#251): a password is guessable at machine
+   * speed, and this is the one route where a correct guess hands out a token. The budget is
+   * separate from the public write one (`@RateLimit('sign-in')`), so neither can exhaust the
+   * other. A successful sign-in clears the caller's counters — see `SignInThrottle` — so the
+   * limit punishes guessing rather than a mistyped password.
    */
   @Post('sign-in')
-  async signIn(@Body() loginUserDto: LoginUserDto) {
+  @UseGuards(RateLimitGuard)
+  @RateLimit('sign-in')
+  async signIn(@Body() loginUserDto: LoginUserDto, @Req() request: Request) {
     const user = await this.autService.signIn(loginUserDto);
+    this.signInThrottle.reset(clientAddress(request), loginUserDto.email);
     // The role comes from the stored user, never from the request body. A role taken
     // from the caller would let anyone mint a token for a role they do not hold, and
     // `RolesGuard` trusts the token — so the stored value is the only safe source.

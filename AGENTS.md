@@ -2109,6 +2109,26 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   default too, because `Number('')` is `0` and a typo must not turn the limit off — a limit of
   zero that refused everything would make a misconfigured environment look like a broken
   endpoint. `0` is the operator's deliberate off switch.
+- **Sign-in has its own budget, and a successful sign-in clears it (#251).** `RateLimitGuard` is
+  attached to `POST /auth/sign-in` with `@RateLimit('sign-in')`; the scope decides which settings
+  the guard reads (`SIGN_IN_RATE_LIMIT`, 10 per 15 min) and prefixes the counter keys, so a burst
+  of failed sign-ins cannot lock the public booking form and a busy form cannot refuse an
+  administrator. The guard runs before the handler and therefore counts *every* attempt,
+  successful ones included; `SignInThrottle.reset()` drops both keys after a successful sign-in,
+  which is what keeps the limiter from punishing a mistyped password. Only a success resets, so a
+  guesser cannot clear its own counter. `RateLimitStore.forget(key)` is the single-key delete and
+  has no other caller — do not widen it into a "clear the store" call, which would hand a guesser
+  a reset by succeeding on any account it knows. The harness sets `SIGN_IN_RATE_LIMIT=100000`
+  before `AppModule` is imported, because the auth specs sign in more often than ten times from
+  one address; `security/sign-in-throttle.integration.spec.ts` sets its own small value before
+  calling `createMongoTestContext`, which is the only point a later change would take effect.
+- **A new password needs 12 characters; signing in still needs 6.** `UserDto` and `UpdateUserDto`
+  carry `MinLength(12)` (#251) and the UI's users form mirrors it (`PASSWORD_MIN`). `LoginUserDto`
+  deliberately keeps 6: raising it would lock out every account created under the old rule, and a
+  sign-in is not the place to choose a password. The users *schema* also keeps `minlength: 6`,
+  because it validates whatever is stored — plaintext in the demo seed, a bcrypt hash otherwise —
+  so a 12 there would either be a no-op or break the demo credential depending on hook order. The
+  DTO is the boundary that answers `422` with a field message.
 - **The test harness raises the limits, and must.** `createMongoTestContext` sets
   `PUBLIC_RATE_LIMIT`/`NOTIFICATION_QUOTA` to `100000` *before* importing `AppModule`, because
   `ConfigModule.forRoot` captures the environment at import time and the booking-size spec alone

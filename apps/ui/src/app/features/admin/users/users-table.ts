@@ -21,7 +21,9 @@ const NAME_MIN = 3;
 const NAME_MAX = 125;
 const EMAIL_MIN = 3;
 const EMAIL_MAX = 125;
-const PASSWORD_MIN = 6;
+// Twelve, mirroring the server's `UserDto` after #251: a client that accepts a value the server
+// refuses turns a specific problem into a generic failure after a round trip.
+const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 30;
 
 /** A pragmatic e-mail check, matching the clients form: something before the `@` and a dotted

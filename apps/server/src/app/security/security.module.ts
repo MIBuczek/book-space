@@ -3,6 +3,7 @@ import {RateLimitStore} from './rate-limit/rate-limit.store';
 import {RateLimitGuard} from './rate-limit/rate-limit.guard';
 import {HoneypotGuard} from './honeypot/honeypot.guard';
 import {OutboundQuotaService} from './quota/outbound-quota.service';
+import {SignInThrottle} from './rate-limit/sign-in-throttle.service';
 
 /**
  * The abuse-protection primitives for the public endpoints (T057, FR-048–FR-050).
@@ -18,7 +19,7 @@ import {OutboundQuotaService} from './quota/outbound-quota.service';
  */
 @Global()
 @Module({
-  providers: [RateLimitStore, RateLimitGuard, HoneypotGuard, OutboundQuotaService],
-  exports: [RateLimitStore, RateLimitGuard, HoneypotGuard, OutboundQuotaService]
+  providers: [RateLimitStore, RateLimitGuard, SignInThrottle, HoneypotGuard, OutboundQuotaService],
+  exports: [RateLimitStore, RateLimitGuard, SignInThrottle, HoneypotGuard, OutboundQuotaService]
 })
 export class SecurityModule {}

@@ -97,9 +97,28 @@ describe('UserDto', () => {
     expect(fieldNames(errors)).toContain('isAdmin');
   });
 
-  it('rejects a password shorter than six characters', async () => {
-    const errors = await validateDto(validPayload({password: 'short', recheckPassword: 'short'}));
+  // The floor moved from six to twelve (#251). Six characters is a few seconds of guessing on
+  // one GPU, and this DTO is the only place a new password is chosen.
+  it('rejects a password shorter than twelve characters', async () => {
+    const eleven = 'a'.repeat(11);
+    const errors = await validateDto(validPayload({password: eleven, recheckPassword: eleven}));
 
     expect(fieldNames(errors)).toContain('password');
+  });
+
+  it('accepts exactly twelve characters, so the boundary is where the message says it is', async () => {
+    const twelve = 'a'.repeat(12);
+    const errors = await validateDto(validPayload({password: twelve, recheckPassword: twelve}));
+
+    expect(fieldNames(errors)).not.toContain('password');
+  });
+
+  it('names the new floor in the message, so the form can show it', async () => {
+    const errors = await validateDto(validPayload({password: 'short', recheckPassword: 'short'}));
+    const message = errors
+      .flatMap((error) => Object.values(error.constraints ?? {}))
+      .find((text) => text.includes('Minimal number of characters'));
+
+    expect(message).toBe('Minimal number of characters is 12.');
   });
 });
