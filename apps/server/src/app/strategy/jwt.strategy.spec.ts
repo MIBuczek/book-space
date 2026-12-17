@@ -53,3 +53,19 @@ describe('JwtStrategy.validate', () => {
     expect(error.getStatus()).toBe(401);
   });
 });
+
+describe('JwtStrategy construction', () => {
+  const original = process.env.JWT_SECRET;
+
+  afterEach(() => {
+    process.env.JWT_SECRET = original;
+  });
+
+  it('refuses to be built without a secret', () => {
+    // An absent secret must fail at construction: passport would otherwise verify the
+    // signature against no key at all and admit a token it never checked.
+    delete process.env.JWT_SECRET;
+
+    expect(() => new JwtStrategy({validateUser: jest.fn()} as never)).toThrow(/JWT_SECRET/);
+  });
+});
