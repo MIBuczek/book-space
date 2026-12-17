@@ -259,6 +259,39 @@ production. The full description is in the [README](../README.md#releases).
 The smoke test failing before the swap means no rollback is needed: production was never
 touched.
 
+### Health check
+
+`GET /api/health` is the readiness probe (#259). It answers `200 {"status":"ok","db":"up"}`
+when a ping to MongoDB succeeds, and `503 {"status":"degraded","db":"down"}` when it does not —
+a closed connection, a failed ping, or no answer within two seconds. It needs no credential,
+because a probe has none.
+
+Read it through the frontend, the same way as any other API call:
+
+```bash
+curl -s https://<custom-domain>/api/health
+```
+
+`{"status":"ok","db":"up"}` means the API is up **and** its database is reachable. A `503`
+means the process is up but it cannot serve a request — the instance is not restarted by this,
+which is the point: a restart cannot fix a database.
+
+- **What App Service does with it.** `infra/bicep/modules/app-service.bicep` sets
+  `healthCheckPath: '/api/health'` on the API's site and on its staging slot, so an instance
+  that fails the path is taken out of rotation and a swap onto an unhealthy slot is refused.
+  The frontend deliberately has no health path: it is static nginx, and a probe through it
+  would mark the UI unhealthy whenever the API is, which restarting nginx cannot fix.
+- **`GET /api` is not a health check.** It is the build banner: it returns the version and
+  touches nothing, so it answers `200` with the database down. Use it to find out which image
+  is deployed, and `/api/health` to find out whether it can serve.
+- **On a `503`, check in this order:** the cluster is running; the API's VNet integration and
+  the private DNS zone still resolve the database host name; the database's
+  `publicNetworkAccess` is still `Disabled` **and** its private endpoint exists; the app's
+  managed identity still has its data role. The reason is in the log, not the response: the
+  probe answers with the two fields only, and logs `health.probe.failed` with the driver's
+  message (or `ping did not complete within 2000 ms` when it timed out). The request itself
+  appears as `request.completed` with status `503`, once per poll.
+
 ### Reaching the private API and database
 
 Both the API and the database have `publicNetworkAccess: Disabled`, so neither is reachable

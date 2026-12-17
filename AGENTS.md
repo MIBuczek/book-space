@@ -2206,6 +2206,26 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   `security/response-policy.integration.spec.ts`, which seeds the reference facilities first: an
   empty collection answers `[]`, two bytes, which the middleware leaves alone — a spec that forgot
   to seed would pass with the middleware removed.
+- **`GET /api/health` is the readiness probe, and it pings the database (#259).** `health/` answers
+  `200 {status:'ok', db:'up'}` when `admin().ping()` completes and `503 {status:'degraded',
+  db:'down'}` when it does not, and `infra/bicep/modules/app-service.bicep` polls it as
+  `healthCheckPath` on the API's site *and* its staging slot. `readyState` is read first only to
+  fail fast — it stays `1` while the driver cannot reach a server, which is exactly the instance
+  the probe exists to catch — so the ping is what decides. The frontend deliberately has no
+  `healthCheckPath`: it is static nginx, and a probe through its proxy would take the UI out of
+  rotation whenever the API is down, which restarting nginx cannot fix. Three traps:
+
+  - **A 5xx body that carries data cannot be thrown.** `ErrorExceptionFilter` replaces every 5xx
+    body with `{statusCode, message, error}` — deliberately, so a driver message can never reach a
+    client — so a `503` with `{status, db}` has to be written by the route itself, through `@Res()`.
+    `StructuredHttpException` is the exception *below* 500 for the same reason.
+  - **`@Res({passthrough: true})` cannot set the status.** Nest writes the method's default status
+    (200 for `GET`) after the handler returns, overwriting `response.status(503)`. Only `@Res()`
+    without passthrough (which makes Nest skip its own reply) keeps it.
+  - **MongoDB driver 7's per-operation `timeoutMS` is deprecated and has no effect.** A hung ping
+    would wait for the socket timeout, longer than App Service waits before it calls an instance
+    unhealthy, so the probe races the ping against a `setTimeout` and clears it in a `finally` —
+    a timer that outlived a fast ping would hold the process open after every probe.
 - **The document title is a route key, resolved through the catalogue (#256).** `index.html`
   carries `<title>Book Space</title>` and `lang="pl"` as the pre-boot values, and
   `core/title-strategy.ts` overrides the router's `DefaultTitleStrategy`, which would otherwise put
