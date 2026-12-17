@@ -8,10 +8,21 @@
   "targets": {
     "build": {
       "executor": "@angular/build:application",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{options.outputPath}"
+      ],
       "defaultConfiguration": "production",
-      "dependsOn": ["^build", "version:build"],
-      "inputs": ["default", "^default", {"runtime": "git rev-list --count HEAD"}],
+      "dependsOn": [
+        "^build",
+        "version:build"
+      ],
+      "inputs": [
+        "default",
+        "^default",
+        {
+          "runtime": "git rev-list --count HEAD"
+        }
+      ],
       "options": {
         "outputPath": {
           "base": "dist/apps/ui",
@@ -29,7 +40,9 @@
             "output": "assets/fonts"
           }
         ],
-        "styles": ["apps/ui/src/styles.scss"],
+        "styles": [
+          "apps/ui/src/styles.scss"
+        ],
         "scripts": [],
         "fileReplacements": [
           {
@@ -52,7 +65,15 @@
               "maximumError": "4kb"
             }
           ],
-          "outputHashing": "all"
+          "outputHashing": "all",
+          "optimization": {
+            "scripts": true,
+            "styles": {
+              "minify": true,
+              "inlineCritical": false
+            },
+            "fonts": true
+          }
         },
         "development": {
           "optimization": false,
@@ -84,14 +105,21 @@
     },
     "lint": {
       "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
+      "outputs": [
+        "{options.outputFile}"
+      ],
       "options": {
-        "lintFilePatterns": ["apps/ui/**/*.ts", "apps/ui/**/*.html"]
+        "lintFilePatterns": [
+          "apps/ui/**/*.ts",
+          "apps/ui/**/*.html"
+        ]
       }
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
       "options": {
         "jestConfig": "apps/ui/jest.config.ts",
         "passWithNoTests": true
@@ -110,7 +138,9 @@
       }
     },
     "docker-build": {
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "build"
+      ],
       "command": "docker build -f apps/ui/Dockerfile . -t ui"
     }
   }

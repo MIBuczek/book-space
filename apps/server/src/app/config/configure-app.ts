@@ -1,8 +1,10 @@
 import {INestApplication, ValidationPipe} from '@nestjs/common';
 import {HttpAdapterHost} from '@nestjs/core';
+import {NextFunction, Request, Response} from 'express';
 import {ErrorExceptionFilter} from './error-exception.filter';
 import {resolveTrustProxy} from './trust-proxy';
 import {VALIDATION_PIPE_OPTIONS} from './validation-options';
+import {API_SECURITY_HEADERS, corsPolicy, resolveCorsOrigins} from './response-policy';
 
 /** The one Express setting this function touches, typed rather than reached through `any`. */
 interface IExpressSettings {
@@ -29,6 +31,23 @@ export function configureApp(app: INestApplication): void {
   // rather than a hop count.
   const express = app.getHttpAdapter().getInstance() as IExpressSettings;
   express.set('trust proxy', resolveTrustProxy(process.env.TRUST_PROXY));
+
+  // Registered before the CORS middleware so a preflight response carries them too: the `cors`
+  // package answers `OPTIONS` itself and never reaches a middleware registered after it.
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) {
+      response.setHeader(name, value);
+    }
+    next();
+  });
+
+  // Cross-origin callers are opt-in (#252). The shipped topologies proxy `/api` from the UI, so
+  // every request is same-origin and this does nothing; a deployment that serves the UI
+  // elsewhere names its origin in `CORS_ORIGINS`.
+  const cors = corsPolicy(resolveCorsOrigins(process.env.CORS_ORIGINS));
+  if (cors !== null) {
+    app.enableCors(cors);
+  }
 
   app.useGlobalPipes(
     new ValidationPipe(VALIDATION_PIPE_OPTIONS),
