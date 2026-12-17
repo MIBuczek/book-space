@@ -1,6 +1,7 @@
-# The response policy for the HTML the browser actually runs (#252). The API sets its own headers
-# (`apps/server/src/app/config/response-policy.ts`); these are the ones only a document server can
-# set, and they live here rather than in a middleware because nginx is what serves `index.html`.
+# The delivery policy for the HTML the browser actually runs (#252, #256). The API sets its own
+# headers (`apps/server/src/app/config/response-policy.ts`); these are the ones only a document
+# server can set, and they live here rather than in a middleware because nginx is what serves
+# `index.html`.
 #
 # `map` is allowed at this level: this file is included inside nginx's `http` block. The variable
 # is empty unless the request arrived over TLS at the front end, which is what keeps a developer's
@@ -15,24 +16,50 @@ server {
   server_name _;
   root /usr/share/nginx/html;
 
-  # Every `add_header` in this server block must stay here: nginx replaces the inherited set as
-  # soon as a `location` declares one of its own, so a per-location header silently drops these.
-  add_header X-Content-Type-Options "nosniff" always;
-  add_header X-Frame-Options "DENY" always;
-  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-  add_header Strict-Transport-Security $hsts_header always;
-  # `style-src` allows inline because Angular injects component styles at runtime; `script-src`
-  # does not, and `index.html` carries no inline script for that reason (asserted by a spec).
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  # Compression (#256). nginx's default `gzip_types` is `text/html` alone, so the bundle — 351 kB
+  # raw, ~105 kB gzipped — was sent uncompressed. `gzip_vary` keeps a shared cache from serving the
+  # compressed variant to a caller that did not ask for it, and `gzip_proxied any` covers a request
+  # that already arrived through another proxy.
+  gzip on;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_min_length 1024;
+  gzip_comp_level 6;
+  gzip_types text/plain text/css text/xml application/javascript application/json application/xml image/svg+xml;
 
-  # The SPA uses client-side routing; an unknown path is the app's own 404 page,
-  # so every unmatched route falls through to index.html.
+  # The policy is a snippet rather than five directives here because the cache headers below need an
+  # `add_header` of their own, and a location that declares one drops every inherited header. Each
+  # such location re-includes the same file, so `security-headers.conf` stays the single copy.
+  include /etc/nginx/snippets/security-headers.conf;
+
+  # Content-addressed build output — `outputHashing: all` puts a hash in every chunk name, so a
+  # year is safe and `immutable` stops the revalidation a browser would otherwise do on every
+  # visit. `try_files $uri =404` matters: without it a missing asset falls through to the SPA and
+  # answers 200 with `index.html`, which the browser then tries to parse as JavaScript.
+  location ~* \.(?:js|css|woff2?|ttf|eot|svg|png|jpe?g|gif|webp)$ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+
+  # The shell names the current hashed bundle, so caching it would pin a visitor to a bundle that
+  # no longer exists after the next deploy. `no-cache` still allows a conditional request.
+  #
+  # `assets/i18n/*.json` lands here rather than in the immutable block above: a corrected
+  # translation keeps its name, so it has to be revalidated.
   location / {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    # The SPA uses client-side routing; an unknown path is the app's own 404 page,
+    # so every unmatched route falls through to index.html.
     try_files $uri $uri/ /index.html;
   }
 
-  # `/api` is proxied to the API container. `${API_UPSTREAM}` is substituted from
-  # the environment by the nginx image's entrypoint (envsubst) at start-up.
+  # `/api` is proxied to the API container. `${API_UPSTREAM}` is substituted from the environment
+  # by the nginx image's entrypoint (envsubst) at start-up.
+  #
+  # This block declares no header of its own, so it inherits the server-level policy; the API sets
+  # its own security headers too, and both arrive.
   location /api/ {
     proxy_pass ${API_UPSTREAM};
     proxy_http_version 1.1;

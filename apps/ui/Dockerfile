@@ -11,6 +11,9 @@ RUN yarn nx build ui --configuration=production
 FROM nginx:alpine AS runtime
 COPY --from=builder /workspace/dist/apps/ui /usr/share/nginx/html
 COPY apps/ui/nginx.conf.template /etc/nginx/templates/default.conf.template
+# The document policy, included by the template at server level and inside each location that adds
+# a cache header — see `security-headers.conf` for why it cannot be declared once.
+COPY apps/ui/security-headers.conf /etc/nginx/snippets/security-headers.conf
 # The upstream API is resolved from the environment at container start, so the
 # image is not tied to a compose service name.
 ENV API_UPSTREAM=http://server:3000

@@ -8,6 +8,7 @@ import {
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   provideRouter,
+  TitleStrategy,
   withComponentInputBinding,
   withEnabledBlockingInitialNavigation,
 } from '@angular/router';
@@ -19,6 +20,7 @@ import { TenantStore } from './core/tenant.store';
 import { authInterceptor } from './core/auth.interceptor';
 import { errorInterceptor } from './core/error.interceptor';
 import { GlobalErrorHandler } from './core/global-error.handler';
+import { I18nTitleStrategy } from './core/title-strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -28,6 +30,8 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withEnabledBlockingInitialNavigation()
     ),
+    // Overrides the router's `DefaultTitleStrategy`, which would put the raw key in the tab.
+    { provide: TitleStrategy, useClass: I18nTitleStrategy },
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
     // Runtime translations (FR-013): one build serves every language, and the stored choice is
     // applied before the first route resolves so the first paint is translated rather than a
