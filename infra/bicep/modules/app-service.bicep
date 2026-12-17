@@ -115,6 +115,12 @@ var baseServerSettings = {
   // VNet integration; without both, the API hangs on the Mongo connection and never listens.
   WEBSITE_DNS_SERVER: '168.63.129.16'
   WEBSITE_VNET_ROUTE_ALL: '1'
+  // The API is reached through this platform's front end and the UI's nginx, so the client
+  // address arrives in `X-Forwarded-For` (#250, FR-048). A range list rather than a hop count:
+  // Express skips every trusted hop and keys the public rate limit on the first public address,
+  // so adding or removing a hop cannot silently collapse every caller into one bucket. `true`
+  // would trust a caller-supplied header and is refused by `validateEnv` at boot.
+  TRUST_PROXY: 'loopback,linklocal,uniquelocal'
 }
 
 var baseUiSettings = {

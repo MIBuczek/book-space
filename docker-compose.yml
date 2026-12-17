@@ -34,6 +34,10 @@ services:
       # The UI's public origin, so the cancellation link the API mails an applicant points at
       # this stack rather than at a relative path (issue #194).
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:4200}
+      # The API sits behind this stack's nginx, so the client address has to come from the
+      # forwarded header (#250). The private ranges cover the nginx container; `true` is refused
+      # at boot because it would let a caller choose its own rate-limit key.
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,linklocal,uniquelocal}
     ports:
       - '3000:3000'
 

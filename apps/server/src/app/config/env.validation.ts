@@ -133,6 +133,18 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   PUBLIC_APP_URL?: string;
+
+  /**
+   * Which peers may report the client address, for `RateLimitGuard` (#250, FR-048).
+   *
+   * Optional: unset trusts the private ranges (`trust-proxy.ts`), which is correct for both
+   * shipped topologies. Accepts a hop count, a comma-separated list of addresses or named ranges,
+   * or `false` to trust nobody. `true` is refused below rather than here, because the reason is
+   * longer than a constraint message should be.
+   */
+  @IsOptional()
+  @IsString()
+  TRUST_PROXY?: string;
 }
 
 /**
@@ -169,6 +181,17 @@ export function validateEnv(config: Record<string, unknown>) {
   const errors = validateSync(validated, {skipMissingProperties: false});
 
   const details = errors.map(error => Object.values(error.constraints ?? {}).join(', '));
+
+  // `trust proxy: true` trusts the whole chain including its leftmost entry, so a caller that
+  // sends `X-Forwarded-For: 1.2.3.4` picks its own rate-limit key and the limiter is decorative.
+  // A hop count or an address list says "these peers are proxies"; `true` says "everyone is".
+  if ((validated.TRUST_PROXY ?? '').trim().toLowerCase() === 'true') {
+    details.push(
+      'TRUST_PROXY must be a hop count, a list of trusted addresses, or false; `true` trusts a ' +
+        'caller-supplied X-Forwarded-For, which lets any client choose its own rate-limit key'
+    );
+  }
+
   if (PLACEHOLDER_SECRETS.has(normalisedSecret(validated.JWT_SECRET))) {
     details.push(
       'JWT_SECRET is a placeholder published in this repository, so anyone could sign a token ' +
