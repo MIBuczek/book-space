@@ -93,6 +93,7 @@ a real one; the file is read in order and the last `JWT_SECRET` wins.
 | `NOTIFICATION_QUOTA`           | no       | Outbound messages allowed per recipient address per window (FR-050). Defaults to `20`; `0` disables the check.                                                           |
 | `NOTIFICATION_QUOTA_WINDOW_MS` | no       | The outbound-quota window in milliseconds. Defaults to `3600000` (1 hour).                                                                                               |
 | `TRUST_PROXY`                  | no       | Which peers may report the client address, and therefore what the rate limit counts against. Unset trusts `loopback,linklocal,uniquelocal` — correct for both shipped topologies. A hop count (`1`) or `false` also work; `true` is refused at boot because it lets a caller choose its own key (issue #250). |
+| `CORS_ORIGINS`                 | no       | Comma-separated origins allowed to call the API from a browser, scheme included (issue #252). Unset by default and correct for both shipped topologies, because the UI proxies `/api` and every request is same-origin. `*` is refused at boot. |
 | `SIGN_IN_RATE_LIMIT`           | no       | Sign-in attempts allowed per window, per client address and per submitted e-mail (issue #251). Defaults to `10`; `0` disables the check. A successful sign-in clears the caller's counters. |
 | `SIGN_IN_RATE_LIMIT_WINDOW_MS` | no       | The sign-in window in milliseconds. Defaults to `900000` (15 minutes).                                                                                                    |
 
@@ -108,6 +109,15 @@ Service, behind that platform's front end too). Left unset it trusts the private
 Express skips those hops and keys on the first public address — the client. Without it the guard
 counts the nginx address, which means one bucket for every visitor: twelve booking requests per
 ten minutes for the whole site, and twelve junk requests to lock the public form for everyone.
+
+Cross-origin callers are opt-in (`CORS_ORIGINS`) and credentialed CORS is off. The API used to
+answer `Access-Control-Allow-Origin: *`, which let any site read its responses from a visitor's
+browser; the shipped topologies proxy `/api` through the UI, so no cross-origin caller is needed
+and the default is "same origin only". Both the API and the UI send a response policy: the API
+sets `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and
+`Cross-Origin-Resource-Policy: same-origin`; nginx adds a CSP (`script-src 'self'`, so `index.html`
+must not gain an inline script), `Referrer-Policy`, `X-Frame-Options` and HSTS — the last only when
+the request arrived over TLS, so a developer's `http://localhost:4200` is not pinned to https.
 
 Sign-in has its own budget (`SIGN_IN_RATE_LIMIT`), separate from the public write one, because
 the two are different problems: a form filled in by hand and a password being guessed. Ten

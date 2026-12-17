@@ -1,7 +1,29 @@
+# The response policy for the HTML the browser actually runs (#252). The API sets its own headers
+# (`apps/server/src/app/config/response-policy.ts`); these are the ones only a document server can
+# set, and they live here rather than in a middleware because nginx is what serves `index.html`.
+#
+# `map` is allowed at this level: this file is included inside nginx's `http` block. The variable
+# is empty unless the request arrived over TLS at the front end, which is what keeps a developer's
+# `http://localhost:4200` from being pinned to https for a year.
+map $http_x_forwarded_proto $hsts_header {
+  default "";
+  https   "max-age=31536000; includeSubDomains";
+}
+
 server {
   listen 80;
   server_name _;
   root /usr/share/nginx/html;
+
+  # Every `add_header` in this server block must stay here: nginx replaces the inherited set as
+  # soon as a `location` declares one of its own, so a per-location header silently drops these.
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header Strict-Transport-Security $hsts_header always;
+  # `style-src` allows inline because Angular injects component styles at runtime; `script-src`
+  # does not, and `index.html` carries no inline script for that reason (asserted by a spec).
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
   # The SPA uses client-side routing; an unknown path is the app's own 404 page,
   # so every unmatched route falls through to index.html.

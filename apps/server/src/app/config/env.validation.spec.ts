@@ -37,6 +37,29 @@ describe('validateEnv', () => {
   it('names the example file in the error so the fix is obvious', () => {
     expect(() => validateEnv({})).toThrow(/\.env\.example/);
   });
+
+  // The wildcard is the defect #252 fixes, so it must not be reachable through a setting either.
+  it('refuses a CORS_ORIGINS wildcard', () => {
+    expect(() =>
+      validateEnv({DB_URI: VALID_URI, JWT_SECRET: VALID_SECRET, CORS_ORIGINS: '*'})
+    ).toThrow(/CORS_ORIGINS/);
+  });
+
+  it('refuses a CORS_ORIGINS entry without a scheme', () => {
+    expect(() =>
+      validateEnv({DB_URI: VALID_URI, JWT_SECRET: VALID_SECRET, CORS_ORIGINS: 'booking.example.com'})
+    ).toThrow(/scheme:\/\/host/);
+  });
+
+  it('accepts an explicit CORS allow-list', () => {
+    expect(() =>
+      validateEnv({
+        DB_URI: VALID_URI,
+        JWT_SECRET: VALID_SECRET,
+        CORS_ORIGINS: 'https://booking.example.com, http://localhost:4200',
+      })
+    ).not.toThrow();
+  });
 });
 
 /**

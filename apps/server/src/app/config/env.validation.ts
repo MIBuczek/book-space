@@ -1,4 +1,5 @@
 import {plainToInstance} from 'class-transformer';
+import {resolveCorsOrigins} from './response-policy';
 import {
   IsNotEmpty,
   IsOptional,
@@ -145,6 +146,16 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   TRUST_PROXY?: string;
+
+  /**
+   * The origins that may call the API from a browser (#252). Optional and unset by default: the
+   * shipped topologies proxy `/api` through the UI, so every request is same-origin. A wildcard
+   * is refused in `validateEnv` rather than here, because the reason is longer than a constraint
+   * message should be — see `response-policy.ts`.
+   */
+  @IsOptional()
+  @IsString()
+  CORS_ORIGINS?: string;
 }
 
 /**
@@ -190,6 +201,14 @@ export function validateEnv(config: Record<string, unknown>) {
       'TRUST_PROXY must be a hop count, a list of trusted addresses, or false; `true` trusts a ' +
         'caller-supplied X-Forwarded-For, which lets any client choose its own rate-limit key'
     );
+  }
+
+  // One implementation of the allow-list rule: `resolveCorsOrigins` is what `configureApp`
+  // calls, so a value that boots is a value that behaves.
+  try {
+    resolveCorsOrigins(validated.CORS_ORIGINS);
+  } catch (e) {
+    details.push(e instanceof Error ? e.message : String(e));
   }
 
   if (PLACEHOLDER_SECRETS.has(normalisedSecret(validated.JWT_SECRET))) {

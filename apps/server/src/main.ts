@@ -10,7 +10,9 @@ import {AppModule} from './app/app.module';
 import {configureApp} from './app/config/configure-app';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {cors: true});
+  // No `cors` option here: the allow-list is part of `configureApp`, so the policy the tests
+  // exercise is the policy that serves traffic (#252).
+  const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);

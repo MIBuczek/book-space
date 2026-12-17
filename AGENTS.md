@@ -2109,6 +2109,31 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   default too, because `Number('')` is `0` and a typo must not turn the limit off — a limit of
   zero that refused everything would make a misconfigured environment look like a broken
   endpoint. `0` is the operator's deliberate off switch.
+- **The response policy is `configureApp`'s, not `main.ts`'s (#252).** `cors: true` in `main.ts`
+  answered `Access-Control-Allow-Origin: *`; the allow-list now lives in
+  `config/response-policy.ts`, is applied by `configureApp`, and is therefore exercised by the
+  integration harness. Unset `CORS_ORIGINS` means "same origin only" and is the correct default for
+  both shipped topologies (the UI proxies `/api`); `*` and a bare host are refused at boot, because
+  a wildcard is the defect and a scheme-less entry silently never matches. `credentials` is `false`
+  — the API authenticates with a bearer token, so credentials would make the allow-list the only
+  thing protecting a session. The header middleware is registered **before** `enableCors`: the
+  `cors` package answers `OPTIONS` itself and never reaches a middleware registered after it, so
+  the preflight — the one response a browser inspects first — would lose the headers.
+- **The UI's headers are nginx's, and every `add_header` must stay at server level (#252).** nginx
+  replaces the inherited header set as soon as a `location` declares one of its own, so a
+  `Cache-Control` added inside `location /` (which #256 wants) silently drops the CSP, HSTS and the
+  rest from that route. `apps/ui/src/app/response-policy.spec.ts` parses the template and fails if
+  any `location` block contains `add_header`; when a per-location header is genuinely needed, repeat
+  the policy in that location or move it into an `include`. HSTS is a `map` on
+  `$http_x_forwarded_proto` so it is absent over plain http — a bare `max-age` pins
+  `http://localhost:4200` to https for a year in a developer's browser. The CSP allows inline
+  *styles* (Angular injects component styles at runtime) and refuses inline *scripts*, which is why
+  the same spec asserts `index.html` carries none: an inline script would break production while
+  every other test stayed green. That is also why `apps/ui/project.json`'s production
+  configuration sets `optimization.styles.inlineCritical: false`: the `beasties` critical-CSS
+  inliner appends its own inline `<script>` to the emitted `index.html`, which `script-src 'self'`
+  refuses, leaving the inlined styles with their media queries unapplied. The spec asserts the
+  option, so re-enabling it fails a test rather than only a browser console.
 - **Sign-in has its own budget, and a successful sign-in clears it (#251).** `RateLimitGuard` is
   attached to `POST /auth/sign-in` with `@RateLimit('sign-in')`; the scope decides which settings
   the guard reads (`SIGN_IN_RATE_LIMIT`, 10 per 15 min) and prefixes the counter keys, so a burst
