@@ -46,7 +46,7 @@ jobs:
       # (contracts/deployment.md § 2); `:main` is pushed alongside as a convenience only.
       tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The server and UI builds stamp `git rev-list --count HEAD` as the version build
           # number, so a shallow clone would stamp a wrong count — or fail. Nx also needs the
@@ -112,7 +112,7 @@ jobs:
       # still gets a smoke test rather than a broken release.
       PROD_HOST: ${{ vars.CUSTOM_DOMAIN != '' && vars.CUSTOM_DOMAIN || format('{0}.azurewebsites.net', vars.UI_APP_NAME) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
