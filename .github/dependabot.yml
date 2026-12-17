@@ -26,20 +26,36 @@ updates:
       angular:
         patterns:
           - '@angular/*'
+          # The devkit and schematics packages are the same release train. Moving them ahead of
+          # `@angular/*` is what broke the first Angular group: `@angular-devkit/architect` 22.3
+          # dropped the `./node/index` subpath that `@nx/angular` still imported.
+          - '@angular-devkit/*'
+          - '@schematics/angular'
           - '@angular-eslint/*'
           - angular-eslint
           - '@ngx-translate/*'
           - zone.js
           - jest-preset-angular
+        update-types:
+          - minor
+          - patch
       nx:
         patterns:
           - nx
           - '@nx/*'
+        update-types:
+          - minor
+          - patch
       nest:
         patterns:
           - '@nestjs/*'
           - mongoose
           - '@nestjs/mongoose'
+        update-types:
+          - minor
+          - patch
+      # Everything else, minor and patch only. A major arrives as its own PR because it needs its
+      # own reasoning — `pdfkit` 0.21 and `prettier` 3 below are the two that proved it.
       dev-minor-and-patch:
         patterns:
           - '*'
@@ -55,6 +71,21 @@ updates:
         versions: ['12.x']
       - dependency-name: typescript
         versions: ['7.x']
+      - dependency-name: '@angular/*'
+        versions: ['23.x']
+      - dependency-name: '@angular-devkit/*'
+        versions: ['23.x']
+      # 0.18+ resolves an ESM-only dependency, so `require('pdfkit')` throws under jest's runtime
+      # and the 30 suites that import `AppModule` cannot boot. Plain Node loads it, so this is a
+      # test-runner wall rather than a runtime one — but an unverifiable dependency is worse than
+      # a stale one. Migrating it is its own task.
+      - dependency-name: pdfkit
+        versions: ['>=0.18.0']
+      # A formatter major is only half a change: adopting it means one repo-wide reformat commit,
+      # which should be reviewed on its own. Nothing in CI runs prettier, so staying on 2.x costs
+      # nothing today.
+      - dependency-name: prettier
+        versions: ['3.x']
 
   - package-ecosystem: github-actions
     directory: /

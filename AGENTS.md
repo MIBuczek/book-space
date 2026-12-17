@@ -106,9 +106,27 @@ The `test` list must name every project with a `test` target, including the shar
   nothing wrong. The exact-match comparison is deliberate: `contains(..., 'failure')` would let a
   *skipped* job through.
 - **Dependabot's `ignore` list is the version ceilings, not staleness.** `nx`/`@nx/*` 24,
-  `@nestjs/*` 12 and `typescript` 7 are unreachable (see "Version ceilings"), so a PR crossing one
-  of them could never merge. If a ceiling is ever lifted, lift its `ignore` entry in the same
-  commit — otherwise the first update that *becomes* possible never arrives.
+  `@nestjs/*` 12, `typescript` 7 and `@angular/*`/`@angular-devkit/*` 23 are unreachable (see
+  "Version ceilings"), so a PR crossing one of them could never merge. If a ceiling is ever
+  lifted, lift its `ignore` entry in the same commit — otherwise the first update that *becomes*
+  possible never arrives. Two entries are not ceilings but one-off holds: `pdfkit >=0.18` (its
+  CommonJS entry requires an ESM-only package, so `require('pdfkit')` throws under jest and the 30
+  suites that import `AppModule` cannot boot — plain Node is fine, so it is a test-runner wall,
+  not a runtime one) and `prettier 3.x` (a formatter major is half a change without the repo-wide
+  reformat commit that goes with it; nothing in CI runs prettier).
+- **The Dependabot groups are minor-and-patch only, and that is what keeps a group reviewable.**
+  `update-types: [minor, patch]` on every group means a major arrives as its own PR with its own
+  reasoning. The first cycle proved why: the `dev-minor-and-patch` group carried `pdfkit` 0.17 →
+  0.21 and `prettier` 2 → 3 (Dependabot counts a `0.x` minor as minor, and prettier's major was
+  simply in the group), so one unreviewable PR mixed fourteen safe updates with two that needed
+  their own decision.
+- **`@angular-devkit/*` and `@schematics/angular` belong in the `angular` group.** They are the
+  same release train, and a devkit bump that lands *before* the `@angular/*` one it belongs to is
+  the failure the first Angular group hit: `@angular-devkit/architect` 22.3 dropped the
+  `./node/index` subpath and `@nx/angular` 23.3.1 still imported it, so `nx build ui` died with
+  `Package subpath './node/index' is not defined by "exports"`. The fix was ordering — Angular
+  22.3.3 builds once `@nx/angular` is 23.3.3 — not a version ceiling, so the two groups must be
+  merged in that order when they arrive together.
 
 ## Docker
 
