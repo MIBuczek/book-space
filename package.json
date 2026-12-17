@@ -105,7 +105,7 @@
     "mongodb-memory-server": "^11.3.0",
     "nx": "23.3.1",
     "pdf-parse": "^1.1.1",
-    "prettier": "^2.6.2",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "ts-node": "10.9.1",
     "tsconfig-paths": "^4.2.0",
