@@ -114,6 +114,11 @@ export async function createMongoTestContext(): Promise<MongoTestContext> {
     // to do with the case under test (T057).
     const {RateLimitStore} = await import('../app/security/rate-limit/rate-limit.store');
     app.get(RateLimitStore).clear();
+
+    // The metrics registry is in memory for the same reason, so a suite that asserts an exact
+    // counter would inherit every request the previous case made (#261).
+    const {MetricsRegistry} = await import('../app/metrics/metrics.registry');
+    app.get(MetricsRegistry).reset();
   };
 
   const close = async () => {

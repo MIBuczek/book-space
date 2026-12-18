@@ -2,6 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {InjectConnection} from '@nestjs/mongoose';
 import {Connection} from 'mongoose';
 import {StructuredLogger} from '../../logging/structured-logger';
+import {MetricsRegistry} from '../../metrics/metrics.registry';
 import {DatabaseStatus} from '../models/health.model';
 
 /**
@@ -21,12 +22,19 @@ export const PING_TIMEOUT_MS = 2000;
  * and that instance answers every real request with a `500`. `readyState` is read first only to
  * fail fast — a closed connection would otherwise spend the whole timeout failing to select a
  * server — and it is not trusted as evidence that the database is reachable.
+ *
+ * The probe is also the database's metric sampler (#261): App Service polls this path, so every
+ * poll records `db_up` and the ping's latency. That is the dependency signal for MongoDB — a
+ * per-query histogram would need command monitoring on a connection the test harness builds
+ * separately, and the question the alert asks is "is the database reachable and how slow", which
+ * a round trip answers.
  */
 @Injectable()
 export class HealthService {
   constructor(
     @InjectConnection() private readonly connection: Connection,
-    private readonly logger: StructuredLogger
+    private readonly logger: StructuredLogger,
+    private readonly metrics: MetricsRegistry
   ) {}
 
   async database(): Promise<DatabaseStatus> {
@@ -34,15 +42,25 @@ export class HealthService {
     // `db` is undefined until the driver has connected; the guard fails closed rather than
     // throwing, because a probe must answer even when the app is half-initialised.
     if (this.connection.readyState !== 1 || !db) {
+      this.metrics.gauge('db_up', 0);
       return 'down';
     }
 
+    const startedAt = process.hrtime.bigint();
+    const elapsedSeconds = (): number => Number(process.hrtime.bigint() - startedAt) / 1e9;
+
     try {
       await withTimeout(db.admin().ping(), PING_TIMEOUT_MS);
+      this.metrics.observe('db_ping_duration_seconds', elapsedSeconds());
+      this.metrics.gauge('db_up', 1);
       return 'up';
     } catch (error) {
+      // The failure is measured too: a timeout is the slowest observation there is, and a
+      // histogram that omitted it would show a healthy latency while the probe was failing.
+      this.metrics.observe('db_ping_duration_seconds', elapsedSeconds());
+      this.metrics.gauge('db_up', 0);
       // The response carries no cause on purpose, so this log line is the operator's only account
-      // of *why* the probe degraded — there is no alerting above the logs yet (#261).
+      // of *why* the probe degraded.
       this.logger.warn('health.probe.failed', {
         error: error instanceof Error ? error.message : String(error),
       });

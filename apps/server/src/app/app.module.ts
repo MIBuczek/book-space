@@ -16,6 +16,7 @@ import {PassportModule} from '@nestjs/passport';
 import {AuthorizationModule} from './authorization/authorization.module';
 import {validateEnv} from './config/env.validation';
 import {LoggingModule} from './logging/logging.module';
+import {MetricsModule} from './metrics/metrics.module';
 import {SecurityModule} from './security/security.module';
 import {TenantModule} from './tenant/tenant.module';
 import {HealthModule} from './health/health.module';
@@ -37,6 +38,7 @@ import {HealthModule} from './health/health.module';
     // expression is evaluated, so the value is guaranteed by the time it is read.
     MongooseModule.forRoot(process.env.DB_URI!, {dbName: 'book_space'}),
     LoggingModule,
+    MetricsModule,
     SecurityModule,
     AuthorizationModule,
     BookingsModule,

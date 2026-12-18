@@ -7,6 +7,7 @@ import {Model} from 'mongoose';
 import {JwtPayload} from '@models/jwt-payload.model';
 import {errorMessage, errorStatus} from '../../utility/http-error';
 import {StructuredLogger} from '../../logging/structured-logger';
+import {MetricsRegistry} from '../../metrics/metrics.registry';
 
 /**
  * The only message any sign-in rejection carries. It deliberately does not say which
@@ -27,7 +28,8 @@ const DUMMY_PASSWORD_HASH = '$2b$10$r86gAFEIzefzmkWEDEd7eegIVdbAY2xbwCY2UfntDfxU
 export class AuthorizationService {
   constructor(
     @InjectModel('User') private userModel: Model<TUser>,
-    private readonly logger: StructuredLogger
+    private readonly logger: StructuredLogger,
+    private readonly metrics: MetricsRegistry
   ) {}
 
   /**
@@ -52,6 +54,7 @@ export class AuthorizationService {
         // The attempted address is not logged: it is personal data, and the caller
         // already knows what they typed.
         await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+        this.metrics.counter('auth_sign_in_total', {outcome: 'rejected'});
         this.logger.warn('auth.sign_in.rejected', {reason: 'unknown_email'});
         throw new HttpException(INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED);
       }
@@ -59,6 +62,7 @@ export class AuthorizationService {
       const pass_auth = await bcrypt.compare(password, currentUser.password);
 
       if (!pass_auth) {
+        this.metrics.counter('auth_sign_in_total', {outcome: 'rejected'});
         this.logger.warn('auth.sign_in.rejected', {reason: 'bad_password', userId: currentUser._id});
         throw new HttpException(INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED);
       }
@@ -68,6 +72,7 @@ export class AuthorizationService {
       // treats a legacy document with no `active` field as active, matching the
       // schema default.
       if (currentUser.active === false) {
+        this.metrics.counter('auth_sign_in_total', {outcome: 'rejected'});
         this.logger.warn('auth.sign_in.rejected', {reason: 'inactive_user', userId: currentUser._id});
         throw new HttpException(INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED);
       }
@@ -76,6 +81,7 @@ export class AuthorizationService {
 
       await this.userModel.updateOne({_id: currentUser._id}, {lastLogin: currentUser.lastLogin});
 
+      this.metrics.counter('auth_sign_in_total', {outcome: 'succeeded'});
       this.logger.log('auth.sign_in.succeeded', {userId: currentUser._id});
 
       return currentUser;
@@ -88,6 +94,9 @@ export class AuthorizationService {
       if (e instanceof HttpException) {
         throw e;
       }
+      // A distinct outcome from a rejection: this is the database or bcrypt failing, which is an
+      // outage rather than someone typing the wrong password (#261).
+      this.metrics.counter('auth_sign_in_total', {outcome: 'error'});
       this.logger.error('auth.sign_in.failed', {reason: errorMessage(e)});
       throw new HttpException(INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED);
     }

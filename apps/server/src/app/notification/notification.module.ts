@@ -10,6 +10,8 @@ import {NotificationService} from './service/notification.service';
 import {NotificationController} from './controller/notification.controller';
 import {IMailTransport, MAIL_TRANSPORT} from './mail/mail-transport';
 import {selectMailTransport} from './mail/mail-transport.factory';
+import {MeasuredMailTransport} from './mail/measured-mail-transport';
+import {MetricsRegistry} from '../metrics/metrics.registry';
 
 /**
  * Chooses the mail transport at construction, from `selectMailTransport`'s rules: ACS Email
@@ -25,19 +27,28 @@ import {selectMailTransport} from './mail/mail-transport.factory';
  */
 const mailTransportProvider = {
   provide: MAIL_TRANSPORT,
-  useFactory: (configService: ConfigService, logger: StructuredLogger): IMailTransport =>
-    selectMailTransport(
-      {
-        provider: configService.get<string>('MAIL_PROVIDER'),
-        from: configService.get<string>('MAIL_FROM'),
-        httpEndpoint: configService.get<string>('MAIL_ENDPOINT'),
-        httpApiKey: configService.get<string>('MAIL_API_KEY'),
-        acsEndpoint: configService.get<string>('MAIL_ACS_ENDPOINT'),
-        acsToken: configService.get<string>('MAIL_ACS_TOKEN')
-      },
-      logger
+  useFactory: (
+    configService: ConfigService,
+    logger: StructuredLogger,
+    metrics: MetricsRegistry
+  ): IMailTransport =>
+    new MeasuredMailTransport(
+      selectMailTransport(
+        {
+          provider: configService.get<string>('MAIL_PROVIDER'),
+          from: configService.get<string>('MAIL_FROM'),
+          httpEndpoint: configService.get<string>('MAIL_ENDPOINT'),
+          httpApiKey: configService.get<string>('MAIL_API_KEY'),
+          acsEndpoint: configService.get<string>('MAIL_ACS_ENDPOINT'),
+          acsToken: configService.get<string>('MAIL_ACS_TOKEN')
+        },
+        logger
+      ),
+      // Wraps whichever transport was selected, so ACS, the HTTP relay and the unconfigured one
+      // are all measured through the one seam (#261).
+      metrics
     ),
-  inject: [ConfigService, StructuredLogger]
+  inject: [ConfigService, StructuredLogger, MetricsRegistry]
 };
 
 @Module({

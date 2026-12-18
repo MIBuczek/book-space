@@ -74,6 +74,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /metrics:
+    get:
+      tags: [system]
+      summary: Metrics scrape (#261)
+      description: >
+        The process's counters, gauges and histograms in the Prometheus text format. Administrator
+        only: the body names every route, the traffic each one gets and the shape of the failures,
+        which is a map of the system for anyone probing it. The readiness probe is public because
+        it carries one bit; this carries the inventory. The `route` label is the matched route
+        pattern (`/api/bookings/:id`, or `unmatched`), never the URL, so a scrape cannot grow a
+        series per record. `docs/operations.md` lists the metrics and the alerts built on them.
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: The exposition
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: |
+                  # TYPE http_requests_total counter
+                  http_requests_total{method="GET",route="/api/bookings",status="200"} 12
+        '401':
+          description: No credential
+        '403':
+          description: The caller is authenticated but is not an administrator
+
   /tenant:
     get:
       tags: [system]
