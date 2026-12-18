@@ -16,14 +16,14 @@ describe('capabilityGuard', () => {
     TestBed.runInInjectionContext(() => capabilityGuard(capability)({} as never, [] as never, {} as never));
 
   it('admits a caller who holds the capability', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     expect(run('canManageUsers')).toBe(true);
   });
 
   it('sends a signed-in caller who lacks the capability to the public calendar', () => {
     // An employee is signed in but has no administrator capability. Sign-in would be
     // wrong: they hold a valid session, so the calendar is the only sensible landing.
-    TestBed.inject(SessionStore).set('token-1', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
 
     const result = run('canManageUsers');
 
@@ -42,9 +42,9 @@ describe('capabilityGuard', () => {
     // A session whose stored user predates the capabilities field — a stale localStorage
     // entry — must not be treated as "allowed". `?.` reads it as undefined and the guard
     // refuses, rather than flashing an admin route before `/auth/me` refreshes the user.
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const session = TestBed.inject(SessionStore);
-    session.setUser({...adminUser(), capabilities: undefined as never});
+    session.set({...adminUser(), capabilities: undefined as never});
 
     expect(String(run('staff') as UrlTree)).toBe('/');
   });

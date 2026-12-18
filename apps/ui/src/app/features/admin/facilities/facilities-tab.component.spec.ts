@@ -62,7 +62,7 @@ describe('FacilitiesTabComponent', () => {
     httpMock.expectOne((request) => request.url === '/api/buildings' && request.method === 'GET');
 
   const render = async (facilities: IBuilding[] = [facility(), fitness], user = adminUser()) => {
-    session.set('token', user);
+    session.set(user);
     const fixture = TestBed.createComponent(FacilitiesTabComponent);
     fixture.detectChanges();
     listRequest().flush(facilities);
@@ -136,7 +136,7 @@ describe('FacilitiesTabComponent', () => {
     element(fixture).querySelector('.bs-facilities__details') as ParentNode;
 
   it('reads the staff facility list and shows the city and its first facility', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(FacilitiesTabComponent);
     fixture.detectChanges();
 
@@ -153,7 +153,7 @@ describe('FacilitiesTabComponent', () => {
   });
 
   it('shows a loading status before the read resolves', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(FacilitiesTabComponent);
     fixture.detectChanges();
 
@@ -165,7 +165,7 @@ describe('FacilitiesTabComponent', () => {
   });
 
   it('shows an error status when the read fails', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(FacilitiesTabComponent);
     fixture.detectChanges();
 

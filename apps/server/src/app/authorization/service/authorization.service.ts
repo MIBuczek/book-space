@@ -103,6 +103,29 @@ export class AuthorizationService {
   }
 
   /**
+   * Ends every session the account holds (#254), by moving the session epoch forward.
+   *
+   * The tokens themselves cannot be withdrawn — nothing stores them — so the epoch is what makes
+   * them stop verifying: `validateUser` compares the token's value with the stored one on every
+   * request, and a token minted before this call no longer matches.
+   *
+   * All sessions, not just the caller's, because a per-device list is a session table and this
+   * deployment has one administrator per office, not one per browser. The consequence is
+   * documented rather than accidental: signing out on a phone also ends the desktop session.
+   *
+   * `$inc` rather than a read-then-write: two concurrent sign-outs must not both write the same
+   * next value, which would leave a token from the first still matching.
+   */
+  async revokeSessions(userId: string): Promise<void> {
+    try {
+      await this.userModel.updateOne({_id: userId}, {$inc: {tokenVersion: 1}});
+      this.logger.log('auth.session.revoked', {userId});
+    } catch (e) {
+      throw new HttpException(errorMessage(e), errorStatus(e));
+    }
+  }
+
+  /**
    * Resolves the acting user from a verified JWT payload.
    *
    * The token carries an e-mail and an id; both must still match the stored account,
@@ -125,6 +148,14 @@ export class AuthorizationService {
       // `active` field is active, matching the schema default.
       if (user.active === false) {
         this.logger.warn('auth.token.rejected', {reason: 'inactive_user', userId: _id});
+        throw new HttpException(INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED);
+      }
+      // The session epoch (#254). Sign-out increments the stored value, so a token minted before
+      // that stops matching here — which is the only revocation path a stateless token has.
+      // `?? 0` on both sides: a token minted before the field existed and a document written
+      // before it both read as epoch 0, so the deploy itself revokes nothing.
+      if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+        this.logger.warn('auth.token.rejected', {reason: 'revoked', userId: _id});
         throw new HttpException(INVALID_CREDENTIALS, HttpStatus.UNAUTHORIZED);
       }
       return user;

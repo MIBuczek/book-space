@@ -463,11 +463,22 @@ containing `test`.
   `String(e)` for a non-`Error` rejection, the correlation middleware's array-header case, and
   the interceptor's non-HTTP context. Measure the pool with `minimatch` against the real
   absolute paths, not by reading the report's `total`.
-- **`JwtStrategy.validate` must `await` the user.** Passing the promise to `done` sets
-  `request.user` to a `Promise`, so `RolesGuard` reads `role` off it, finds `undefined`, and
-  refuses every role-restricted route for every caller — including an administrator. The
-  failure is a silent `403`, not an error. `jwt.strategy.spec.ts` asserts the resolved value is
-  not a `Promise` so this cannot regress.
+- **`JwtStrategy.validate` must *return* the user, not call `done` with it.** `@nestjs/passport`
+  wraps `validate` as passport's verify callback and calls `done(null, ...result)` itself, so a
+  `validate` that also calls `done` invokes it **twice**: once with the user and once with
+  `undefined`. Passport reads the second call as a failure and re-enters
+  `OptionalJwtAuthGuard.handleRequest` with no user, which marks the request public — the staff
+  calendar is then served redacted while `request.user` still looks correct. Returning
+  `[user, iat]` is what the wrapper's `Array.isArray` branch is for: it becomes
+  `done(null, user, iat)`. Found only by running the e2e journey (#254): every unit and
+  integration spec passed, because they authenticate through `/auth/me`, which does not read
+  `request.isPublic`. The regression is pinned by the cookie test that reads `GET /bookings` and
+  asserts `personName` survives.
+- **A `validate` that returns a Promise is fine; one that passes it to `done` is not.** Same
+  rule from the other side: `done(null, somePromise)` sets `request.user` to a `Promise`, so
+  `RolesGuard` reads `role` off it, finds `undefined`, and refuses every role-restricted route
+  for every caller — a silent `403`. `jwt.strategy.spec.ts` asserts the resolved value is not a
+  `Promise`.
 - **The `User` schema carries `role`.** `libs/models/user.model.ts` declares it and
   `users/schemas/user.schema.ts` enforces it as required with no default (T007, #11). A
   default would have been a silent privilege decision: `ADMIN` makes every unroled user an
@@ -552,10 +563,40 @@ containing `test`.
   `city` and `buildings` come from the database, so an administrator's change to an account
   shows up on the next request instead of when the token expires. It is guarded with
   `AuthGuard('jwt')` and reads the user through `@CurrentUser()`.
-- **Sign-out is not revocation.** `GET /auth/sign-out` clears the cookie and returns
-  `{message: 'Signed out'}`; it destroys no server state, so a captured token stays valid
-  until it expires. The integration spec asserts the token still authenticates afterwards,
-  so the documented answer and the behaviour cannot drift.
+- **The credential is a cookie, and sign-out revokes (#254).** The browser's session is the
+  `book-space.session` cookie (`HttpOnly`, `SameSite=Strict`, `Path=/api`, `Secure` when the request
+  arrived over TLS); `SessionStore` holds the user and never a token. `POST /auth/sign-out`
+  increments the account's `tokenVersion`, so every token minted before it is refused — and it is
+  `POST` because a `GET` that logs a user out is a link an attacker can put in an `<img>`. The
+  decision record is `specs/001-booking-platform-rewrite/session-model.md`; the integration spec
+  asserts the revocation rather than the old "still valid" behaviour.
+- **`tokenVersion` is the only revocation a stateless token has, and it is account-wide.** It is in
+  the payload and on the user; `validateUser` compares them (`?? 0` on both sides, so a deploy
+  revokes nothing and the first sign-out invalidates the pre-upgrade tokens). `$inc`, not a
+  read-then-write. Signing out on a phone therefore also ends the desktop session — deliberate, and
+  documented, because a per-device list is a session table this deployment has no use for.
+- **A state-changing request that carries the session cookie needs `X-CSRF-Token`.** `CsrfGuard` is
+  the one global `APP_GUARD` in `SecurityModule`: the rule covers every write, so a per-route list
+  is a list somebody forgets to extend. It exempts a bearer caller and an anonymous one, because a
+  browser never attaches `Authorization` on its own and an anonymous request has no session to
+  forge. The token is a separate readable cookie, never a copy of the session token.
+- **`Secure` follows `request.secure`, never `NODE_ENV`.** webpack bakes `process.env.NODE_ENV` into
+  the bundle, so a `NODE_ENV` check would mark the cookie `Secure` in the e2e run that serves it
+  over http and the browser would silently drop it — the sign-in would look successful and every
+  later request would be anonymous. `request.secure` follows `X-Forwarded-Proto` and `trust proxy`.
+- **The session cookie is `Path=/api`, the CSRF cookie is `Path=/`, and the difference is
+  load-bearing.** `document.cookie` only returns the cookies whose path matches the *document's*
+  path, and the app's documents are at `/` and `/sign-in` — so a CSRF cookie scoped to `/api` is
+  invisible to the interceptor that has to echo it, and every write from the UI answers `403`. A
+  server-side spec cannot see this; the e2e journey can. A clear needs the path the cookie was set
+  with, which is why there are two clear builders.
+- **The cookie names live in `libs/models/session.model.ts`.** The server sets them and the UI reads
+  one of them; a name only one side spells correctly is a session that never arrives. `readCookie`
+  is there for the same reason — one parser, two callers, and a suffix match (`xbook-space.csrf`)
+  must not be read as the real cookie.
+- **`iss` and `aud` are signed constants, not settings.** `book-space` / `book-space-api`; the
+  strategy verifies both, so a token minted by a sibling service sharing `JWT_SECRET` is refused. A
+  per-environment value would make a staging token valid in production.
 - **`serializeUser` is what keeps the hash out of `/auth/me`, and it accepts `IActingUser`.**
   The `@CurrentUser()` parameter is typed `IActingUser` (id, e-mail, role), which is all an
   authorisation decision needs; the serialiser is called with it and drops `password` by
@@ -568,7 +609,11 @@ containing `test`.
   `canActivate`: a malformed or expired token must not be downgraded to anonymous, or a
   caller whose session just ended gets a silently redacted calendar instead of a `401`.
   Whether a credential was *presented* is the only thing that separates "absent" from
-  "invalid", so it is checked explicitly rather than inferred from the absence of a user.
+  "invalid", so it is checked explicitly rather than inferred from the absence of a user — and
+  it is checked for **both** credentials, the session cookie (#254) and the bearer header,
+  because a browser sends only the cookie. A refused cookie is also **cleared** on the way out:
+  a browser keeps presenting one until it expires, so leaving it would make every later request
+  `401`, the public calendar included.
 - **`overrideGuard(AuthGuard('jwt'))` does not cover a subclass.** `OptionalJwtAuthGuard`
   extends `AuthGuard('jwt')`, so a spec that overrides only the base class leaves the real
   guard in place and the request is answered `401` before reaching the controller. Both must

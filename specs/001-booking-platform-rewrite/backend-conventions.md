@@ -342,6 +342,31 @@ Explicit non-choices, so each implementer does not re-decide them:
   "for testability"; the services are already testable and are tested.
 - **Microservices / message transport.** One deployable process, as today.
 
+### 10. Sessions are cookies, and sign-out revokes
+
+**Rule.** The browser's credential is the `book-space.session` cookie; the app stores the user and
+never a token. The decision record is `session-model.md`; these are the rules that follow from it.
+
+- **`JwtStrategy` reads the cookie first and the bearer header second.** Both paths end in the same
+  `validate`; a route does not know which one a caller used, and must not care.
+- **A state-changing request that carries the session cookie needs `X-CSRF-Token`.** `CsrfGuard` is
+  a global `APP_GUARD` for exactly that reason: the rule is about every write, so a per-route list
+  would be a list somebody forgets. It exempts a bearer caller (a browser never attaches the header
+  on its own) and an anonymous one (there is no session to forge).
+- **Revocation is the session epoch.** `tokenVersion` is in the token and on the user; `validateUser`
+  compares them and `POST /auth/sign-out` increments the stored one. A new field that ends a session
+  should move the epoch, not invent a second mechanism.
+- **`Secure` follows `request.secure`, never `NODE_ENV`.** webpack bakes `process.env.NODE_ENV` into
+  the bundle, so a `NODE_ENV` check marks the cookie `Secure` in a build that a local run serves over
+  http, and the browser drops it. `request.secure` follows `X-Forwarded-Proto` and `trust proxy`.
+- **The two cookies have different paths, on purpose.** The session cookie is `Path=/api` — it is
+  only ever sent to the API. The CSRF cookie is `Path=/`: `document.cookie` returns only the cookies
+  whose path matches the *document's*, and the app's documents live at `/` and `/sign-in`, so a
+  `/api`-scoped CSRF cookie is invisible to the interceptor that must echo it. A clear needs the
+  path the cookie was set with, which is why there are two clear builders rather than one.
+- **`iss` and `aud` are constants, not settings.** They identify the API, so a per-environment value
+  would make a staging token valid in production.
+
 ## Enforcement gaps
 
 Rules that are stated but currently rely on review discipline. Each should become a mechanism, and

@@ -1,22 +1,31 @@
 import { HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { SessionStore } from './session.store';
+import { CSRF_COOKIE, CSRF_HEADER, readCookie } from '@models/session.model';
+
+/** Methods that change state, and therefore need the CSRF token (#254). */
+const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * Attaches the bearer token to every API request that has one.
+ * Echoes the CSRF cookie back as a header on every state-changing API request.
  *
- * A functional interceptor, not a class, because it has no state of its own —
- * the token comes from `SessionStore`. An absolute URL is left alone so the
- * interceptor cannot leak the token to a third-party origin.
+ * There is no bearer token to attach any more: the session cookie is `httpOnly`, so the browser
+ * sends it and no script — this one included — can read it. What the server needs instead is proof
+ * that the request came from a page that could see this site's cookies, and the readable
+ * `book-space.csrf` cookie is that proof, compared server-side against `X-CSRF-Token`.
+ *
+ * `GET` requests are left alone: they carry no state change, and the server ignores the header
+ * there anyway.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  const token = inject(SessionStore).token();
-
-  if (token === null || !isApiRequest(request.url)) {
+  if (!STATE_CHANGING.has(request.method) || !isApiRequest(request.url)) {
     return next(request);
   }
 
-  return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
+  const token = readCookie(document.cookie, CSRF_COOKIE);
+  if (token === null) {
+    return next(request);
+  }
+
+  return next(request.clone({ setHeaders: { [CSRF_HEADER]: token } }));
 };
 
 const isApiRequest = (url: string): boolean => url.startsWith('/api') || url.includes('/api/');

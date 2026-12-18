@@ -109,7 +109,7 @@ describe('BookingsTableComponent', () => {
     conflicts: string[] = [],
     user = adminUser()
   ) => {
-    session.set('token', user);
+    session.set(user);
     const fixture = TestBed.createComponent(BookingsTableComponent);
     fixture.detectChanges();
     httpMock.expectOne('/api/buildings').flush(FACILITIES);
@@ -195,7 +195,7 @@ describe('BookingsTableComponent', () => {
   });
 
   it('sends the facility, the period and the page as query parameters', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(BookingsTableComponent);
     fixture.detectChanges();
     httpMock.expectOne('/api/buildings').flush(FACILITIES);
@@ -501,7 +501,7 @@ describe('BookingsTableComponent', () => {
   });
 
   it('shows the list error state when the read fails', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(BookingsTableComponent);
     fixture.detectChanges();
     httpMock.expectOne('/api/buildings').flush(FACILITIES);
@@ -517,7 +517,7 @@ describe('BookingsTableComponent', () => {
   });
 
   it('asks the administrator to pick a facility when there are no facilities', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(BookingsTableComponent);
     fixture.detectChanges();
     // Cities derive from the facilities (FR-007), so an empty facility list leaves the selector
@@ -594,7 +594,7 @@ describe('BookingsTableComponent', () => {
   });
 
   it('reports an empty list and total before the read resolves', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(BookingsTableComponent);
     fixture.detectChanges();
     // An empty facility list leaves no city and no building to read for.

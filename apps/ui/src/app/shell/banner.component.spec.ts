@@ -94,7 +94,7 @@ describe('BannerComponent', () => {
 
   it('shows the signed-in address and clears the session on sign-out', () => {
     const session = TestBed.inject(SessionStore);
-    session.set('token-1', adminUser());
+    session.set(adminUser());
     const fixture = render();
     const element: HTMLElement = fixture.nativeElement;
 

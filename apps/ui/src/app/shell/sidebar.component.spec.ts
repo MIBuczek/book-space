@@ -53,7 +53,7 @@ describe('SidebarComponent', () => {
   });
 
   it('lists only the staff tabs for an employee', () => {
-    TestBed.inject(SessionStore).set('token-1', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
 
     expect(labels(render().nativeElement)).toEqual([
       'Kalendarz',
@@ -65,7 +65,7 @@ describe('SidebarComponent', () => {
   });
 
   it('lists every tab for an administrator', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
 
     expect(labels(render().nativeElement)).toEqual([
       'Kalendarz',
@@ -81,7 +81,7 @@ describe('SidebarComponent', () => {
   });
 
   it('labels the admin group so the two lists are distinguishable', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const element: HTMLElement = render().nativeElement;
     const section = element.querySelector('.bs-sidebar__section');
 
@@ -90,7 +90,7 @@ describe('SidebarComponent', () => {
   });
 
   it('marks exactly one link current, and it is the routed tab (NFR-006)', async () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const router = TestBed.inject(Router);
     const fixture = render();
 

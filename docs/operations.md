@@ -372,6 +372,34 @@ failure is swallowed, the way `AuthService.restore()` swallows a failed `/auth/m
 | Error grouping with stacks | The log record is the error channel; grouping is a vendor feature | A transport (above) — the record already carries the correlation id and the message |
 | Log retention | A platform setting, not an application one | Set the Log Analytics retention on the workspace; the app writes to stdout and forgets |
 
+## Revoking a user's access (#254)
+
+There are two levers, and they answer different questions.
+
+**Deactivating the account** (`PUT /api/users/{_id}` with `{"active": false}`) is the one an operator
+should reach for. `validateUser` re-checks `active` on every request, so a deactivated account is
+refused on its next call — no waiting for a token to expire. The last active administrator cannot be
+deactivated (`409`); promote another first.
+
+**Signing the account out** (`POST /api/auth/sign-out`, which the UI does from the "Wyloguj" button)
+moves the account's `tokenVersion` forward, so every token minted before it stops verifying. It is
+the right lever for a suspected stolen device or a shared machine, and it is account-wide: every
+session the user holds ends, not only the one that signed out. The user signs in again with the same
+password.
+
+Neither lever needs a database session: nothing stores tokens, so there is no table to clean up.
+
+Two things worth knowing when diagnosing a "signed out for no reason" report:
+
+- **A token minted before a sign-out is refused, not expired.** The response is `401` with the same
+  generic message as any other rejection, and the log carries
+  `auth.token.rejected` with `reason: 'revoked'` — distinct from `inactive_user`, which means the
+  account was deactivated.
+- **The cookie is `Secure` only when the request arrived over TLS.** Behind nginx that is decided by
+  `X-Forwarded-Proto`; a proxy that drops the header produces a cookie the browser keeps sending over
+  plain http, and `TRUST_PROXY` decides whether the API believes the header. If sign-in "works" and
+  every later request is anonymous, check those two settings before the code.
+
 ## Azure deployment
 
 The production target is Azure (`specs/003-azure-deployment`). Two App Services — a public UI

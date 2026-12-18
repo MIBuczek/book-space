@@ -59,7 +59,7 @@ describe('UsersTableComponent', () => {
     httpMock.expectOne((request) => request.url === '/api/buildings' && request.method === 'GET');
 
   const render = async (users: IUser[] = [user()]) => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(UsersTableComponent);
     fixture.detectChanges();
     listRequest().flush(users);
@@ -152,7 +152,7 @@ describe('UsersTableComponent', () => {
   });
 
   it('reports an empty list before the read resolves', () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(UsersTableComponent);
     fixture.detectChanges();
 
@@ -162,7 +162,7 @@ describe('UsersTableComponent', () => {
   });
 
   it('renders the error state when the read fails', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(UsersTableComponent);
     fixture.detectChanges();
     listRequest().flush('boom', {status: 500, statusText: 'Server Error'});
@@ -416,7 +416,7 @@ describe('UsersTableComponent', () => {
   });
 
   it('hides the assignment editor when the facility list cannot be loaded', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(UsersTableComponent);
     fixture.detectChanges();
     listRequest().flush([]);

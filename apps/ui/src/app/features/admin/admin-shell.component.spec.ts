@@ -46,7 +46,7 @@ describe('AdminShellComponent', () => {
   };
 
   it('renders only Calendar and Bookings for an employee', () => {
-    TestBed.inject(SessionStore).set('token-1', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
 
     const links = Array.from(
       (render().nativeElement as HTMLElement).querySelectorAll('.bs-admin__tabs a')
@@ -56,7 +56,7 @@ describe('AdminShellComponent', () => {
   });
 
   it('renders all six tabs for an administrator', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
 
     const links = Array.from(
       (render().nativeElement as HTMLElement).querySelectorAll('.bs-admin__tabs a')
@@ -73,7 +73,7 @@ describe('AdminShellComponent', () => {
   });
 
   it('marks the active tab with aria-current, not only colour and weight (NFR-006)', async () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const router = TestBed.inject(Router);
     const fixture = render();
 
@@ -97,7 +97,7 @@ describe('AdminShellComponent', () => {
   });
 
   it('renders the tab bar as a labelled navigation landmark', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const nav = (render().nativeElement as HTMLElement).querySelector('.bs-admin__tabs');
 
     expect(nav?.tagName).toBe('NAV');
@@ -115,7 +115,7 @@ describe('AdminShellComponent', () => {
     const session = TestBed.inject(SessionStore);
     const router = TestBed.inject(Router);
     const navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
-    session.set('token-1', adminUser());
+    session.set(adminUser());
     const fixture = render();
 
     const signOut = Array.from(

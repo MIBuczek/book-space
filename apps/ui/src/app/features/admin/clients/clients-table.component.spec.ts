@@ -53,7 +53,7 @@ describe('ClientsTableComponent', () => {
     httpMock.expectOne((request) => request.url === '/api/clients' && request.method === 'GET');
 
   const render = async (clients: IClient[] = [client()], user = adminUser()) => {
-    session.set('token', user);
+    session.set(user);
     const fixture = TestBed.createComponent(ClientsTableComponent);
     fixture.detectChanges();
     listRequest().flush(page(clients));
@@ -142,7 +142,7 @@ describe('ClientsTableComponent', () => {
   };
 
   it('lists the clients and sends the page and limit', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(ClientsTableComponent);
     fixture.detectChanges();
 
@@ -200,7 +200,7 @@ describe('ClientsTableComponent', () => {
   });
 
   it('reports an empty list and zero total before the read resolves', async () => {
-    session.set('token', adminUser());
+    session.set(adminUser());
     const fixture = TestBed.createComponent(ClientsTableComponent);
     fixture.detectChanges();
 
