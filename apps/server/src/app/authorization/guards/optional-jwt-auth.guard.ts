@@ -1,5 +1,7 @@
 import {ExecutionContext, Injectable, UnauthorizedException} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
+import {Response} from 'express';
+import {clearSessionCookies, readCookie, SESSION_COOKIE} from '../session/cookies';
 
 /**
  * Authentication that does not require a credential.
@@ -12,8 +14,9 @@ import {AuthGuard} from '@nestjs/passport';
  * A *bad* token is still refused. A malformed or expired token must not be
  * downgraded to an anonymous request, which would answer a caller whose session just
  * expired with a silently redacted calendar rather than a prompt to sign in again.
- * The presence of the header is what distinguishes "absent" from "invalid"; without
- * checking it, both arrive here as "no user".
+ * A presented credential is what distinguishes "absent" from "invalid"; without checking
+ * for one, both arrive here as "no user". The credential is the session cookie (#254) or the
+ * bearer header, because a browser sends only the former.
  *
  * The request is marked so the response shape does not depend on the caller
  * happening to send an `Authorization` header: a controller reads `request.isPublic`
@@ -29,7 +32,11 @@ export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
       .getRequest<{headers: Record<string, string | undefined>; isPublic?: boolean}>();
 
     if (err || !user) {
-      if (hasBearerToken(request)) {
+      if (hasCredential(request)) {
+        // The browser will keep presenting a refused cookie until it expires, so drop it here:
+        // otherwise every later request answers 401 and the public calendar is unreachable from
+        // that browser. The caller still gets the 401, so a session that ended is visible.
+        clearSessionCookies(context.switchToHttp().getResponse<Response>());
         throw new UnauthorizedException();
       }
       // No credential was presented, so this is the public case.
@@ -42,8 +49,15 @@ export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
   }
 }
 
-const hasBearerToken = (request: {headers: Record<string, string | undefined>}): boolean => {
+/**
+ * Whether the caller presented *any* credential — the bearer header a script sends, or the
+ * session cookie a browser sends (#254). Both are checked, because the guard's distinction
+ * is "absent" versus "invalid": a browser whose session cookie has expired presents one, and
+ * answering it with a redacted calendar would look like a working public view.
+ */
+const hasCredential = (request: {headers: Record<string, string | undefined>}): boolean => {
   const header = request.headers?.authorization ?? request.headers?.Authorization;
-  return typeof header === 'string' && header.trim().length > 0;
+  if (typeof header === 'string' && header.trim().length > 0) return true;
+  return readCookie(request.headers?.cookie, SESSION_COOKIE) !== null;
 };
 

@@ -1,5 +1,4 @@
 import {HttpException} from '@nestjs/common';
-import {VerifiedCallback} from 'passport-jwt';
 import {JwtStrategy, fromSessionCookie} from './jwt.strategy';
 import {SESSION_COOKIE} from '@models/session.model';
 
@@ -14,44 +13,40 @@ describe('JwtStrategy.validate', () => {
   const user = {_id: 'user-1', email: 'ada@example.com', role: 'ADMIN'};
   let authService: {validateUser: jest.Mock};
   let strategy: JwtStrategy;
-  let done: jest.Mock;
 
   beforeEach(() => {
     process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'test-secret';
     authService = {validateUser: jest.fn().mockResolvedValue(user)};
     strategy = new JwtStrategy(authService as never);
-    done = jest.fn();
   });
 
-  it('awaits the user before handing it to passport', async () => {
-    await strategy.validate({_id: 'user-1', email: 'ada@example.com', role: 'ADMIN'}, done as VerifiedCallback);
+  it('returns the awaited user and the token issue time', async () => {
+    // `@nestjs/passport` calls `done(null, ...result)` with what this returns, so the
+    // pair *is* the verify callback's arguments. Calling `done` here as well would
+    // invoke it twice — once with the user, once with `undefined` — and passport reads
+    // the second call as a failure (#254).
+    const result = await strategy.validate({_id: 'user-1', email: 'ada@example.com', role: 'ADMIN', iat: 1234});
 
-    // Without `await` the second argument is a Promise, so `request.user` is a
-    // Promise and both `RolesGuard` and `@CurrentUser` see nothing. This asserts
-    // the resolved document, which is what they actually read.
-    expect(done).toHaveBeenCalledWith(null, user, undefined);
-    expect(done.mock.calls[0][1]).not.toBeInstanceOf(Promise);
+    expect(result).toEqual([user, 1234]);
+    expect(result[0]).not.toBeInstanceOf(Promise);
   });
 
   it('resolves the user through the authorization service', async () => {
     const payload = {_id: 'user-1', email: 'ada@example.com', role: 'ADMIN' as const};
-    await strategy.validate(payload, done as VerifiedCallback);
+    await strategy.validate(payload);
 
     expect(authService.validateUser).toHaveBeenCalledWith(payload);
   });
 
   it('passes the token issue time to passport', async () => {
-    await strategy.validate({_id: 'user-1', email: 'ada@example.com', role: 'ADMIN', iat: 1234}, done as VerifiedCallback);
+    const [, iat] = await strategy.validate({_id: 'user-1', email: 'ada@example.com', role: 'ADMIN', iat: 1234});
 
-    expect(done).toHaveBeenCalledWith(null, user, 1234);
+    expect(iat).toBe(1234);
   });
 
   it('rejects a null payload with 401', async () => {
-    await strategy.validate(null, done as VerifiedCallback);
-
-    const [error] = done.mock.calls[0] as [HttpException];
-    expect(error).toBeInstanceOf(HttpException);
-    expect(error.getStatus()).toBe(401);
+    await expect(strategy.validate(null)).rejects.toBeInstanceOf(HttpException);
+    await expect(strategy.validate(null)).rejects.toMatchObject({status: 401});
   });
 });
 

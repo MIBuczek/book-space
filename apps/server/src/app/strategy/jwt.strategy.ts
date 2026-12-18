@@ -1,6 +1,6 @@
 import {PassportStrategy} from '@nestjs/passport';
-import {ExtractJwt, Strategy, VerifiedCallback} from 'passport-jwt';
-import {HttpException, HttpStatus, Injectable} from '@nestjs/common';
+import {ExtractJwt, Strategy} from 'passport-jwt';
+import {Injectable, UnauthorizedException} from '@nestjs/common';
 import {JwtPayload} from '@models/jwt-payload.model';
 import {Request} from 'express';
 import {AuthorizationService} from '../authorization/service/authorization.service';
@@ -30,6 +30,9 @@ function requireJwtSecret(): string {
 export const fromSessionCookie = (request: Request): string | null =>
   readCookie(request.headers.cookie, SESSION_COOKIE);
 
+/** What `validateUser` resolves to — the hydrated document, whose `_id` is an `ObjectId`. */
+type TValidatedUser = Awaited<ReturnType<AuthorizationService['validateUser']>>;
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private authService: AuthorizationService) {
@@ -47,12 +50,20 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       audience: JWT_AUDIENCE
     });
   }
-  async validate(payload: JwtPayload | null, done: VerifiedCallback) {
-    if (payload === null) return done(new HttpException('Unauthorized', HttpStatus.UNAUTHORIZED));
-    // `await` matters: passing the promise to `done` would set `request.user` to a
-    // Promise, so `RolesGuard` would read `user.role` off it and find nothing —
-    // refusing every role-restricted route for every caller.
+  /**
+   * Returns the user rather than calling `done` with it.
+   *
+   * `@nestjs/passport` wraps this method as the verify callback and calls
+   * `done(null, ...result)` itself, so a `validate` that also calls `done` invokes the
+   * callback twice: once with the user and once with `undefined`. Passport treats the
+   * second call as a failure, which reaches `OptionalJwtAuthGuard.handleRequest` as
+   * "no user" and marks the request public — silently redacting the staff calendar
+   * (#254). Returning the pair is what the wrapper's `Array.isArray` branch is for:
+   * it becomes `done(null, user, iat)`, the token's issue time as passport's `info`.
+   */
+  async validate(payload: JwtPayload | null): Promise<[TValidatedUser, number | undefined]> {
+    if (payload === null) throw new UnauthorizedException();
     const user = await this.authService.validateUser(payload);
-    return done(null, user, payload.iat);
+    return [user, payload.iat];
   }
 }

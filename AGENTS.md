@@ -463,11 +463,22 @@ containing `test`.
   `String(e)` for a non-`Error` rejection, the correlation middleware's array-header case, and
   the interceptor's non-HTTP context. Measure the pool with `minimatch` against the real
   absolute paths, not by reading the report's `total`.
-- **`JwtStrategy.validate` must `await` the user.** Passing the promise to `done` sets
-  `request.user` to a `Promise`, so `RolesGuard` reads `role` off it, finds `undefined`, and
-  refuses every role-restricted route for every caller — including an administrator. The
-  failure is a silent `403`, not an error. `jwt.strategy.spec.ts` asserts the resolved value is
-  not a `Promise` so this cannot regress.
+- **`JwtStrategy.validate` must *return* the user, not call `done` with it.** `@nestjs/passport`
+  wraps `validate` as passport's verify callback and calls `done(null, ...result)` itself, so a
+  `validate` that also calls `done` invokes it **twice**: once with the user and once with
+  `undefined`. Passport reads the second call as a failure and re-enters
+  `OptionalJwtAuthGuard.handleRequest` with no user, which marks the request public — the staff
+  calendar is then served redacted while `request.user` still looks correct. Returning
+  `[user, iat]` is what the wrapper's `Array.isArray` branch is for: it becomes
+  `done(null, user, iat)`. Found only by running the e2e journey (#254): every unit and
+  integration spec passed, because they authenticate through `/auth/me`, which does not read
+  `request.isPublic`. The regression is pinned by the cookie test that reads `GET /bookings` and
+  asserts `personName` survives.
+- **A `validate` that returns a Promise is fine; one that passes it to `done` is not.** Same
+  rule from the other side: `done(null, somePromise)` sets `request.user` to a `Promise`, so
+  `RolesGuard` reads `role` off it, finds `undefined`, and refuses every role-restricted route
+  for every caller — a silent `403`. `jwt.strategy.spec.ts` asserts the resolved value is not a
+  `Promise`.
 - **The `User` schema carries `role`.** `libs/models/user.model.ts` declares it and
   `users/schemas/user.schema.ts` enforces it as required with no default (T007, #11). A
   default would have been a silent privilege decision: `ADMIN` makes every unroled user an
@@ -598,7 +609,11 @@ containing `test`.
   `canActivate`: a malformed or expired token must not be downgraded to anonymous, or a
   caller whose session just ended gets a silently redacted calendar instead of a `401`.
   Whether a credential was *presented* is the only thing that separates "absent" from
-  "invalid", so it is checked explicitly rather than inferred from the absence of a user.
+  "invalid", so it is checked explicitly rather than inferred from the absence of a user — and
+  it is checked for **both** credentials, the session cookie (#254) and the bearer header,
+  because a browser sends only the cookie. A refused cookie is also **cleared** on the way out:
+  a browser keeps presenting one until it expires, so leaving it would make every later request
+  `401`, the public calendar included.
 - **`overrideGuard(AuthGuard('jwt'))` does not cover a subclass.** `OptionalJwtAuthGuard`
   extends `AuthGuard('jwt')`, so a spec that overrides only the base class leaves the real
   guard in place and the request is answered `401` before reaching the controller. Both must

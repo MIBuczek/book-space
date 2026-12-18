@@ -15,6 +15,7 @@ import {createMongoTestContext, MongoTestContext} from '../../testing/mongo-test
 describe('the auth module over HTTP', () => {
   let ctx: MongoTestContext;
   let userModel: {create: (doc: Record<string, unknown>) => Promise<unknown>};
+  let bookingModel: {create: (doc: Record<string, unknown>) => Promise<unknown>};
 
   const PASSWORD = 'correct horse battery';
   const EMAIL = 'ada@example.com';
@@ -22,6 +23,7 @@ describe('the auth module over HTTP', () => {
   beforeAll(async () => {
     ctx = await createMongoTestContext();
     userModel = ctx.app.get(getModelToken('User'));
+    bookingModel = ctx.app.get(getModelToken('Booking'));
   }, 120_000);
 
   afterAll(async () => {
@@ -298,6 +300,59 @@ describe('the auth module over HTTP', () => {
       const response = await fetch(`${ctx.baseUrl}/auth/me`, {headers: {cookie}});
 
       expect(response.status).toBe(200);
+    });
+
+    it('serves a cookie-only caller the staff view of a route that is also public', async () => {
+      // `GET /bookings` answers the full record to staff and a redacted one to an anonymous
+      // caller, so it reads two things: `request.isPublic` and `request.user`. A verify
+      // callback that calls `done` twice leaves `request.user` set but re-enters
+      // `OptionalJwtAuthGuard.handleRequest` with no user, which marks the request public —
+      // the staff list is then served redacted while every other assertion still passes
+      // (#254). `personName` is a field the public serialiser deletes, so its presence is
+      // what separates the two views.
+      await seedUser();
+      const day = new Date();
+      day.setHours(10, 0, 0, 0);
+      await bookingModel.create({
+        type: 'INDIVIDUAL',
+        place: {place: 'hala-sportowa', city: 'siechnice'},
+        size: '1/1',
+        nick: 'Cookie session',
+        personName: 'Ada Lovelace',
+        personEmail: EMAIL,
+        personPhone: '123456789',
+        month: day.getMonth(),
+        bookedTimes: [{day, startHours: day, endHours: new Date(day.getTime() + 3_600_000), status: 'INITIAL'}],
+        accepted: false,
+        archive: false,
+        rodoAcknowledgement: true,
+        comments: '',
+        paymentMethod: 'TRANSFER',
+        selectedOptions: [],
+      });
+      const cookie = cookiesOf(await postSignIn({email: EMAIL, password: PASSWORD})).join('; ');
+
+      const response = await fetch(`${ctx.baseUrl}/bookings?from=2020-01-01&to=2030-12-31`, {headers: {cookie}});
+      const body = (await response.json()) as {items: Record<string, unknown>[]};
+
+      expect(response.status).toBe(200);
+      expect(body.items.length).toBeGreaterThan(0);
+      expect(Object.keys(body.items[0])).toContain('personName');
+    });
+
+    it('refuses an expired cookie rather than answering the public view, and drops it', async () => {
+      // A browser whose session ended presents a cookie, so the request is not anonymous: a
+      // redacted calendar would look like a working public page instead of a prompt to sign in.
+      await seedUser();
+
+      const response = await fetch(`${ctx.baseUrl}/bookings?from=2020-01-01&to=2030-12-31`, {
+        headers: {cookie: 'book-space.session=not-a-token'},
+      });
+
+      expect(response.status).toBe(401);
+      // Dropped as well as refused: a browser keeps sending a cookie until it expires, so
+      // leaving it would make every later request 401 — including the public calendar.
+      expect(response.headers.getSetCookie()).toContainEqual(expect.stringContaining('book-space.session=;'));
     });
 
     it('refuses a state-changing request that carries the cookie without the CSRF header', async () => {

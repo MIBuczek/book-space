@@ -1,4 +1,4 @@
-import {CookieOptions} from 'express';
+import {CookieOptions, Response} from 'express';
 
 /**
  * The session model (#254, `specs/001-booking-platform-rewrite/session-model.md`).
@@ -9,6 +9,8 @@ import {CookieOptions} from 'express';
  * user while it runs — no design prevents that — but it cannot obtain a credential it can replay
  * somewhere else.
  */
+import {CSRF_COOKIE, SESSION_COOKIE} from '@models/session.model';
+
 export {CSRF_COOKIE, SESSION_COOKIE, readCookie} from '@models/session.model';
 
 /** Matches the JWT's own lifetime, so the cookie and the token expire together. */
@@ -68,3 +70,15 @@ export const csrfCookieOptions = (secure: boolean): CookieOptions => ({
 export const clearSessionCookieOptions = (): CookieOptions => ({path: '/api', httpOnly: true});
 
 export const clearCsrfCookieOptions = (): CookieOptions => ({path: '/', httpOnly: true});
+
+/**
+ * Drops both cookies when the credential they carry is refused.
+ *
+ * A browser keeps sending a cookie until it expires or is replaced, so a rejected one has to be
+ * removed at the moment it is refused. Left in place, every later request presents it again and
+ * answers `401` — the public calendar included, which an anonymous visitor is entitled to read.
+ */
+export const clearSessionCookies = (response: Response): void => {
+  response.clearCookie(SESSION_COOKIE, clearSessionCookieOptions());
+  response.clearCookie(CSRF_COOKIE, clearCsrfCookieOptions());
+};

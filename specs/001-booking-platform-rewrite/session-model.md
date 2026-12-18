@@ -142,10 +142,11 @@ request, so a tampered cache changes what a screen shows and nothing the API wil
 ## What is covered by tests
 
 - `auth.integration.spec.ts` — sign-in sets both cookies with the right attributes; a request
-  carrying only the cookie authenticates; a state-changing request with the cookie and no CSRF
-  header is `403`; sign-out revokes the token it was called with *and* a second token from the same
-  account; the same account can sign in again; a token minted for another audience or issuer is
-  `401`.
+  carrying only the cookie authenticates; a cookie-only caller is served the **staff** view of a
+  route that is also public (`GET /bookings` keeps `personName`); a refused cookie is `401` *and*
+  cleared; a state-changing request with the cookie and no CSRF header is `403`; sign-out revokes
+  the token it was called with *and* a second token from the same account; the same account can
+  sign in again; a token minted for another audience or issuer is `401`.
 - `csrf.guard.spec.ts` — every arm of the rule, including the bearer and anonymous exemptions.
 - `cookies.spec.ts` — each attribute, and the parser's edges (no header, no match, a forged suffix,
   a malformed escape).
@@ -153,3 +154,24 @@ request, so a tampered cache changes what a screen shows and nothing the API wil
 - `session.store.spec.ts` (UI) — nothing replayable is persisted, and each storage-failure path.
 - `staff-auth.cy.ts` (e2e) — sign in through the real form, reach the admin area, sign out, and be
   refused afterwards. This is the only test that exercises the browser's own cookie handling.
+
+## The defect the e2e journey caught
+
+The first implementation of this model passed 1315 unit and integration tests and failed the P1
+`admin-approval` journey: the administrator's bookings table showed only the approved booking, with
+no approve button. The cause was not the cookie — it was `JwtStrategy.validate` calling
+`done(null, user, iat)` *and* returning. `@nestjs/passport` wraps `validate` as passport's verify
+callback and calls `done(null, ...result)` with what it returns, so the callback ran twice: once
+with the user, once with `undefined`. Passport reads the second call as a failure and calls
+`OptionalJwtAuthGuard.handleRequest` again with no user, which sets `request.isPublic = true` while
+`request.user` still holds the user — so `GET /bookings` served the public, redacted, approved-only
+view to an administrator.
+
+It was invisible before this change because `handleRequest` threw on the second call when a bearer
+header was present, and the throw landed in an already-resolved promise. A cookie is not a header,
+so the second call took the "no credential presented" branch instead. `validate` now **returns**
+`[user, iat]`, which the wrapper turns into a single `done(null, user, iat)`.
+
+Two lessons are recorded in `AGENTS.md`: the verify callback must be invoked exactly once, and a
+cookie-authenticated route needs its own test — `/auth/me` proves the cookie authenticates, but it
+never reads `request.isPublic`, so it cannot see this class of defect.
