@@ -1936,6 +1936,52 @@ module is covered without opting in. Records are one JSON object per line.
 - A failing request is logged from the error path, and its status comes from the exception
   — the filter that sets the response status has not run yet at that point.
 
+## Observability (#261)
+
+Metrics are exported in process in the Prometheus text format at `GET /api/metrics`, and the
+structured log stream is the error record. The decision, the metric list, the alert queries and the
+on-call procedure are in `docs/operations.md`; the traps are here.
+
+- **The request counter is a middleware, not an interceptor.** Nest runs guards *before*
+  interceptors, so a `401`, `403` or the `429` from the rate limiter never reaches an interceptor —
+  and those are exactly the statuses the alerts are built on. `HttpMetricsMiddleware` registers
+  before the guards and records from `res.on('finish')`, which sees the status the caller actually
+  received. The logging interceptor is fine as an interceptor because it describes the handler, not
+  the request.
+- **A metric label must be a route pattern, never a URL.** `request.route.path` (`/api/bookings/:id`)
+  is bounded; `originalUrl` carries ids and query strings, so `?search=` would create a series per
+  record — unbounded cardinality is how a metrics endpoint becomes the outage. The label includes
+  the `/api` prefix because that is the path Express matched, and a request that matched nothing is
+  `unmatched`. Read `request.route` inside the `finish` handler: at middleware entry Express has not
+  routed yet.
+- **The scrape cannot count itself.** A record is written when the response finishes, and the body
+  has already been rendered by then, so `GET /api/metrics` is absent from its own exposition. A test
+  that asserts on the scrape's own request will fail; assert on a request made before it.
+- **`/api/metrics` is administrator-only on purpose**, and a scraper needs its own credential when
+  one exists — that is a new task, not a reason to make the endpoint public. The body names every
+  route and the traffic each gets, which is a map of the system for anyone probing it.
+- **The database metric is sampled by the readiness probe.** `db_up` and `db_ping_duration_seconds`
+  are written by `HealthService`, so they move only as often as App Service polls `/api/health`.
+  Per-query latency needs driver command monitoring on a connection the test harness builds
+  separately; that is a documented next step, not a gap to close by widening the probe.
+- **The log transport fan-out is where a sink attaches, and redaction runs before it.**
+  `StructuredLogger` builds the record once, redacts once, then hands the same object to every
+  transport in `LOG_TRANSPORTS`. A second logging implementation for an error tracker would be a
+  second place that has to remember to redact. A transport that throws takes the request with it, so
+  a network sink must swallow its own failures.
+- **The registry is in memory, and `ctx.reset()` clears it.** A suite that asserts an exact counter
+  would otherwise inherit every request the previous case made — the same reason `reset()` clears
+  the rate-limit windows. A spec that lowers `PUBLIC_RATE_LIMIT` (as the metrics spec does to
+  produce a real `429`) must delete the variable in `afterAll`: Jest reuses a worker process across
+  files, so a leaked limit of `1` makes an unrelated suite answer `429` partway through.
+- **A sort comparator only runs when there are at least two elements.** `MetricsRegistry.render()`
+  sorts names and series; a test suite with one gauge, or one series per histogram, leaves those
+  comparators uncalled and the file at 77 % *functions* while every line is covered. The "sorts
+  gauge and histogram names and series" case exists to call them.
+- **The alerts are PromQL in the runbook, not a rules file.** There is no Prometheus to load a
+  `alerts.yml` into, and a YAML nobody loads is worse than a query a human can run. When a collector
+  exists the queries move verbatim.
+
 ## Constitution
 
 `.specify/memory/constitution.md` (v1.0.0) is binding. It supersedes other practices, so

@@ -1,6 +1,7 @@
-import {Injectable, Logger} from '@nestjs/common';
+import {Inject, Injectable, Optional} from '@nestjs/common';
 import {currentCorrelationId} from './request-context';
 import {redact} from './redact';
+import {ConsoleLogTransport, ILogRecord, ILogTransport, LOG_TRANSPORTS} from './log-transport';
 
 type TLogFields = Record<string, unknown>;
 
@@ -12,13 +13,25 @@ type TLogFields = Record<string, unknown>;
  * Context is attached in one place — the correlation id from the ambient
  * request, and the redaction of any sensitive field — so a call site only
  * names what happened.
+ *
+ * The record is built once and handed to every transport (#261, AC 4). Redaction
+ * happens before the fan-out, so a sink added for error tracking or a collector
+ * cannot receive a field the console record does not have. `transports` is
+ * optional so a spec can construct the logger directly and so a module that
+ * forgets the provider still logs, rather than losing every record.
  */
 @Injectable()
 export class StructuredLogger {
-  private readonly logger = new Logger('app');
+  private readonly transports: ILogTransport[];
+
+  constructor(
+    @Optional() @Inject(LOG_TRANSPORTS) transports: ILogTransport[] = [new ConsoleLogTransport()]
+  ) {
+    this.transports = transports.length > 0 ? transports : [new ConsoleLogTransport()];
+  }
 
   private write(level: 'log' | 'warn' | 'error', message: string, fields: TLogFields = {}): void {
-    const record = {
+    const record: ILogRecord = {
       timestamp: new Date().toISOString(),
       level,
       message,
@@ -26,10 +39,9 @@ export class StructuredLogger {
       ...(redact(fields) as TLogFields),
     };
 
-    // Nest's Logger is used as the sink so the record still reaches whatever
-    // transport the application configures, rather than writing to stdout
-    // directly and bypassing it.
-    this.logger[level](JSON.stringify(record));
+    for (const transport of this.transports) {
+      transport.write(record);
+    }
   }
 
   log(message: string, fields?: TLogFields): void {

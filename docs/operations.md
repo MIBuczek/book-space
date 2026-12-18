@@ -1,8 +1,8 @@
 # Operations runbook
 
 This document covers the operational duties the rewrite takes over from Firebase (T060, issue
-#127): backup and restore, retention, disaster recovery, and the cut-over that retires the legacy
-system. It is the answer to `spec.md` §9 open question 7 ("what is the retention policy for
+#127): backup and restore, retention, disaster recovery, observability and alerting, and the
+cut-over that retires the legacy system. It is the answer to `spec.md` §9 open question 7 ("what is the retention policy for
 archived bookings?") and to the gap the issue names — Firebase previously absorbed these duties
 and nothing in the rewrite replaced them.
 
@@ -211,6 +211,166 @@ Do these in order:
 
 Until step 5 is complete, the legacy system is a live copy of the migrated data and the leaked
 keys remain a risk — the cut-over is not finished at step 2.
+
+## Observability and alerting
+
+Issue #261: the logs were good and everything above them was missing — no metrics, no alerting, no
+answer to "is it slow" that did not mean reading a log file. This section is the decision, the
+numbers the API now exports, the alerts and what to do when one fires.
+
+### The decision: metrics from the process, not a vendor agent
+
+The issue offered Azure Application Insights or OpenTelemetry to an existing collector. Neither is
+what shipped, and the reason is the state of the deployment rather than a preference:
+
+- **Application Insights needs the resource to exist.** The Azure resources were torn down to stop
+  spending (see the deployment section), so a metrics pipeline that only works once the cloud is
+  back is a pipeline nobody can test today — and this repository does not ship what it cannot
+  exercise.
+- **A collector is a second service to run**, for a deployment with one replica and no collector.
+
+So the API exports its own metrics in the **Prometheus text format**, in process, and the
+structured log stream stays the record of *what* happened. The trade-offs are explicit:
+
+| Choice | What it buys | What it costs |
+| --- | --- | --- |
+| In-process counters, rendered on demand | No dependency, no agent, no bill; works on a workstation and on the App Service | Counters reset on restart; the numbers are only as durable as a scraper makes them |
+| Prometheus text format | Any scraper can read it, including Azure Monitor managed Prometheus | Not a vendor SDK, so no hosted traces or error grouping |
+| The log record as the error channel | One implementation, redaction applied once | Errors are aggregated by status code and searched by correlation id, not grouped by stack |
+
+Choosing this does not preclude Application Insights: it reads the same endpoint and the same JSON
+log stream. The decision is about **not requiring** it, so the service is observable whether or not
+the cloud is up.
+
+The numbers are behind `GET /api/metrics`, administrator-only — the body names every route and the
+traffic each gets, which is a map of the system for anyone probing it.
+
+```bash
+TOKEN=$(curl -s -X POST "https://<host>/api/auth/sign-in" \
+  -H 'content-type: application/json' \
+  -d '{"email":"admin@example.com","password":"<password>"}' | jq -r .token)
+curl -s "https://<host>/api/metrics" -H "Authorization: Bearer $TOKEN"
+```
+
+A scraper needs a credential of its own when one is introduced. That is a new task, and the
+endpoint does not have to change for it: the payload holds no personal data, only route patterns,
+status codes and counts.
+
+### What the API exports
+
+| Metric | Type | Labels | Answers |
+| --- | --- | --- | --- |
+| `http_requests_total` | counter | `method`, `route`, `status` | Request rate, the `5xx` share, the `429` count, the sign-in failure rate |
+| `http_request_duration_seconds` | histogram | `method`, `route` | p50/p95/p99 latency per route |
+| `auth_sign_in_total` | counter | `outcome` (`succeeded`, `rejected`, `error`) | Whether sign-in is failing, and whether the failure is the database |
+| `mail_send_total` | counter | `outcome` (`sent`, `failed`) | Provider rejections |
+| `mail_send_duration_seconds` | histogram | — | Provider slowness, including a send that burns the 10 s timeout |
+| `db_up` | gauge | — | Whether MongoDB is reachable right now |
+| `db_ping_duration_seconds` | histogram | — | The round trip behind that answer |
+
+Two details that matter when reading the exposition:
+
+- **`route` is the matched route pattern, not the URL.** It includes the `/api` prefix
+  (`/api/bookings/:id`) because that is the path Express matched, and a request that matched no
+  route is labelled `unmatched`. Ids and query strings are never labels: a series per record is how
+  a metrics endpoint becomes the outage, and `?search=` is exactly the caller-supplied string that
+  would do it.
+- **`db_up` is sampled by the readiness probe.** App Service polls `/api/health`, and every poll
+  records the gauge and the ping's latency. Per-query database latency is not exported — that needs
+  driver command monitoring or APM, and the question the alert asks is "is the database reachable
+  and how slow", which a round trip answers.
+
+The request counter is a **middleware**, not an interceptor, on purpose: Nest runs guards before
+interceptors, so a `401`, `403` or `429` a guard produces would never be counted — and those are
+exactly the statuses the alerts are built on.
+
+### Alerts
+
+These are written as queries rather than as a rules file because there is no Prometheus to load one
+into, and a YAML nobody loads is worse than a query a human can run. When a collector exists, they
+become `alerts.yml` verbatim.
+
+| Alert | Query | For | Means |
+| --- | --- | --- | --- |
+| **5xx rate** | `sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.000001) > 0.01` **and** `sum(rate(http_requests_total{status=~"5.."}[5m])) > 0.017` | 5m | More than 1 % of requests are failing, and at least ~5 have failed. The second clause stops one `500` in a quiet hour paging anyone. |
+| **429 spike on public writes** | `sum(rate(http_requests_total{method="POST",status="429"}[5m])) > 0.02` | 5m | ~6 refusals in five minutes. A script — or a whole office behind one NAT sharing the per-IP bucket (#250). |
+| **Sign-in failure spike** | `sum(rate(auth_sign_in_total{outcome="rejected"}[5m])) > 0.03` **and** `sum(rate(auth_sign_in_total{outcome="rejected"}[15m])) / clamp_min(sum(rate(auth_sign_in_total[15m])), 0.000001) > 0.5` | 10m | ~10 rejections and more than half of all attempts failing. The ratio is what separates an attack from a busy morning with two typos. |
+| **Health endpoint failing** | `min_over_time(db_up[5m]) == 0` | 5m | The database has been unreachable for five minutes. The platform's own health check answers first — a `503` takes the instance out of rotation — so this alert is for the case where nobody is looking at the platform. |
+| **Mail provider failing** | `increase(mail_send_total{outcome="failed"}[15m]) > 0` | 15m | A notification the operator believes was sent was not. Each failure is also a `502` the caller saw. |
+
+Two SLOs, defined now and measurable once a scraper stores the series (the counters reset on every
+deploy, so a 30-day figure needs a scraper that persists):
+
+- **Availability** — at least **99.5 %** of requests answered without a `5xx`, rolling 30 days:
+  `1 - sum(rate(http_requests_total{status=~"5.."}[30d])) / sum(rate(http_requests_total[30d]))`.
+- **Latency** — p95 of the booking list under **1 s**, half the specification's own 2 s target:
+  `histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{route="/api/bookings"}[5m])) by (le))`.
+
+### On-call
+
+At this scale the first signal is usually a user, and that is fine — the alerts cover what a user
+cannot report: a spike, a silent degradation, a provider failing at 3 a.m.
+
+**Finding the request.** Every response carries `x-request-id`, and every log line produced while
+handling it carries the same value as `correlationId`. A user reporting a failure can quote the
+header; then:
+
+```bash
+az webapp log tail -n book-space-api -g "$RG" | grep '<the-id>'
+```
+
+**5xx rate.** Read the `route` label on the failing series first — it separates "one endpoint is
+broken" from "everything is broken". Then find one correlation id from the log (`request.failed`
+carries `status`, `path` and the error) and follow it. A `500` on a route that talks to MongoDB is
+usually the database; check `db_up` and `db_ping_duration_seconds` before anything else. Nothing in
+a `5xx` body names the cause on purpose, so the log is the only place it exists.
+
+**429 spike.** Two readings, and the `route` label tells them apart. On `/api/bookings` and
+`/api/notifications/message` from many client addresses it is a script — the limiter is doing its
+job, and the question is whether the outbound quota is also being spent (watch
+`mail_send_total`). From one address it is more likely a shared connection: an office behind one
+NAT shares the per-IP bucket, which is #250's defect, and the fix is a decision about the key, not
+a bigger limit.
+
+**Sign-in failure spike.** If `outcome="rejected"` dominates, it is credential stuffing or a user
+who forgot their password; the log's `auth.sign_in.rejected` carries a `reason`
+(`unknown_email`, `bad_password`, `inactive_user`) and no address, deliberately. If
+`outcome="error"` moves instead, the database or `bcrypt` is failing — that is an outage, not an
+attack, and it is the same investigation as the 5xx alert.
+
+**Health endpoint failing.** `db_up == 0` means the ping did not answer within two seconds. Check,
+in order: the database's own status in the portal, the private endpoint's DNS resolution from the
+app (`az webapp ssh` then `getent hosts <db-host>`), and the firewall or VNet integration. A paused
+or scaled-to-zero database is the common cause; a rotated password is the second.
+
+**Mail provider failing.** `notification.failed` carries the provider's own `response`. `401` is a
+missing role assignment or a site with no managed identity; `403` is an unverified sending domain or
+a `MAIL_FROM` outside it; a timeout is the provider. The booking is never touched by a failed
+notification, so nothing is lost while it is fixed — but the applicant was not told, so it needs a
+resend once the provider answers.
+
+### Attaching a sink for errors or traces
+
+`LoggingModule` provides a transport list (`LOG_TRANSPORTS`), and `StructuredLogger` hands the
+**already redacted** record to every transport. An error tracker or a collector is a transport, not
+a second logging implementation:
+
+```ts
+{provide: LOG_TRANSPORTS, useValue: [new ConsoleLogTransport(), new SentryTransport()]}
+```
+
+Redaction happens before the fan-out, so a sink cannot receive a field the console record does not
+have. A transport that throws would take the request with it — wrap a network sink so a logging
+failure is swallowed, the way `AuthService.restore()` swallows a failed `/auth/me`.
+
+### What this does not cover
+
+| Missing | Why it is not here | Next step |
+| --- | --- | --- |
+| Distributed tracing | One replica and no collector; a trace needs a collector to receive it | Point an OTel SDK at the same process and keep these metrics as the fallback |
+| Per-query database latency | Needs driver command monitoring, which the test harness builds separately | `monitorCommands` on the connection, then a `mongo_command_duration_seconds` histogram |
+| Error grouping with stacks | The log record is the error channel; grouping is a vendor feature | A transport (above) — the record already carries the correlation id and the message |
+| Log retention | A platform setting, not an application one | Set the Log Analytics retention on the workspace; the app writes to stdout and forgets |
 
 ## Azure deployment
 

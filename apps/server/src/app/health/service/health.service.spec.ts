@@ -1,5 +1,6 @@
 import {Connection} from 'mongoose';
 import {StructuredLogger} from '../../logging/structured-logger';
+import {MetricsRegistry} from '../../metrics/metrics.registry';
 import {HealthService, PING_TIMEOUT_MS} from './health.service';
 
 /**
@@ -10,13 +11,18 @@ import {HealthService, PING_TIMEOUT_MS} from './health.service';
  */
 const stubLogger = () => ({log: jest.fn(), warn: jest.fn(), error: jest.fn()});
 
-const serviceWith = (connection: {readyState: number; db?: unknown}, logger = stubLogger()) => ({
-  service: new HealthService(
-    connection as unknown as Connection,
-    logger as unknown as StructuredLogger
-  ),
-  logger,
-});
+const serviceWith = (connection: {readyState: number; db?: unknown}, logger = stubLogger()) => {
+  const metrics = new MetricsRegistry();
+  return {
+    service: new HealthService(
+      connection as unknown as Connection,
+      logger as unknown as StructuredLogger,
+      metrics
+    ),
+    logger,
+    metrics,
+  };
+};
 
 const connectedTo = (ping: jest.Mock, logger?: ReturnType<typeof stubLogger>) =>
   serviceWith({readyState: 1, db: {admin: () => ({ping})}}, logger);
@@ -26,13 +32,16 @@ describe('HealthService', () => {
     jest.useRealTimers();
   });
 
-  it('answers up when a ping succeeds', async () => {
+  it('answers up when a ping succeeds, and records the dependency', async () => {
     const ping = jest.fn().mockResolvedValue({ok: 1});
-    const {service, logger} = connectedTo(ping);
+    const {service, logger, metrics} = connectedTo(ping);
 
     await expect(service.database()).resolves.toBe('up');
     expect(ping).toHaveBeenCalledTimes(1);
     expect(logger.warn).not.toHaveBeenCalled();
+    // The probe is the sampler: one gauge sample and one latency observation per poll (#261).
+    expect(metrics.render()).toContain('db_up 1');
+    expect(metrics.render()).toContain('db_ping_duration_seconds_count 1');
   });
 
   // `readyState` alone is not evidence: it stays 1 while the driver cannot reach a server.
@@ -41,6 +50,15 @@ describe('HealthService', () => {
 
     await expect(service.database()).resolves.toBe('down');
     expect(logger.warn).toHaveBeenCalledWith('health.probe.failed', {error: 'no primary'});
+  });
+
+  it('records the failed round trip too, so the latency does not look healthy', async () => {
+    const {service, metrics} = connectedTo(jest.fn().mockRejectedValue(new Error('no primary')));
+
+    await expect(service.database()).resolves.toBe('down');
+
+    expect(metrics.render()).toContain('db_up 0');
+    expect(metrics.render()).toContain('db_ping_duration_seconds_count 1');
   });
 
   // A driver rejection is not always an `Error`; the log line must still carry something.
@@ -53,11 +71,14 @@ describe('HealthService', () => {
 
   it('answers down without pinging a closed connection', async () => {
     const ping = jest.fn();
-    const {service, logger} = serviceWith({readyState: 0, db: {admin: () => ({ping})}});
+    const {service, logger, metrics} = serviceWith({readyState: 0, db: {admin: () => ({ping})}});
 
     await expect(service.database()).resolves.toBe('down');
     expect(ping).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalled();
+    // Down without a round trip: the gauge still reports it, and no latency is invented.
+    expect(metrics.render()).toContain('db_up 0');
+    expect(metrics.render()).not.toContain('db_ping_duration_seconds_count');
   });
 
   it('answers down when the connection has no database handle yet', async () => {

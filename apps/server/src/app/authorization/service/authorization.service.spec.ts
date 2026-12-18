@@ -1,5 +1,6 @@
 import {Test, TestingModule} from '@nestjs/testing';
 import {HttpException, HttpStatus} from '@nestjs/common';
+import {MetricsRegistry} from '../../metrics/metrics.registry';
 import {StructuredLogger} from '../../logging/structured-logger';
 import {getModelToken} from '@nestjs/mongoose';
 import {JwtService} from '@nestjs/jwt';
@@ -43,6 +44,9 @@ describe('AuthorizationService', () => {
         {provide: getModelToken('User'), useValue: userModel},
         {provide: StructuredLogger, useValue: logger},
         {provide: JwtService, useValue: {sign: jest.fn(), verify: jest.fn()}},
+        // The sign-in outcome counter (#261); a real registry keeps the assertions on the
+        // rendered exposition rather than on a spy.
+        {provide: MetricsRegistry, useValue: new MetricsRegistry()},
       ],
     }).compile();
 

@@ -1,15 +1,10 @@
-import {
-  CallHandler,
-  ExecutionContext,
-  HttpException,
-  Injectable,
-  NestInterceptor,
-} from '@nestjs/common';
+import {CallHandler, ExecutionContext, Injectable, NestInterceptor} from '@nestjs/common';
 import {Observable, throwError} from 'rxjs';
 import {catchError, tap} from 'rxjs/operators';
 import {Request, Response} from 'express';
 import {StructuredLogger} from './structured-logger';
 import {setActorId} from './request-context';
+import {errorStatus} from '../utility/http-error';
 
 /**
  * Writes one record per request with the method, path, status and duration.
@@ -50,7 +45,9 @@ export class RequestLoggingInterceptor implements NestInterceptor {
         });
       }),
       catchError((error: unknown) => {
-        const status = error instanceof HttpException ? error.getStatus() : 500;
+        // The same rule the exception filter applies, from the one helper that states it: a
+        // second copy here is how the logged status and the answered status drift apart.
+        const status = errorStatus(error);
         this.logger.error('request.failed', {
           ...base,
           status,

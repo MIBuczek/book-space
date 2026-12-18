@@ -77,4 +77,53 @@ describe('StructuredLogger', () => {
 
     expect(JSON.stringify(emitted)).not.toContain('anna@example.com');
   });
+  /**
+   * The transport hook (#261, AC 4): the record a sink receives is the record the console gets,
+   * redaction included. Asserted on a real transport object rather than on a spy of the logger's
+   * internals, because "the sink cannot see a password" is the property that matters.
+   */
+  describe('transports', () => {
+    it('hands the record to every transport', () => {
+      const first: Record<string, unknown>[] = [];
+      const second: Record<string, unknown>[] = [];
+      const loggerWithSinks = new StructuredLogger([
+        {write: (record) => first.push(record as unknown as Record<string, unknown>)},
+        {write: (record) => second.push(record as unknown as Record<string, unknown>)},
+      ]);
+
+      loggerWithSinks.log('booking.created', {bookingId: 'abc'});
+
+      expect(first).toHaveLength(1);
+      expect(second).toHaveLength(1);
+      expect(first[0]).toMatchObject({message: 'booking.created', bookingId: 'abc'});
+      expect(second[0]).toEqual(first[0]);
+    });
+
+    it('redacts before the record reaches a transport', () => {
+      const records: Record<string, unknown>[] = [];
+      const loggerWithSink = new StructuredLogger([
+        {write: (record) => records.push(record as unknown as Record<string, unknown>)},
+      ]);
+
+      loggerWithSink.warn('auth.sign_in.rejected', {
+        password: 'correct horse battery',
+        recipient: 'jan@example.com',
+      });
+
+      const [record] = records;
+      expect(record.password).toBe('[redacted]');
+      expect(record.recipient).toBe('[redacted]');
+      // The raw values must not survive anywhere in the record the sink was given.
+      expect(JSON.stringify(record)).not.toContain('correct horse battery');
+      expect(JSON.stringify(record)).not.toContain('jan@example.com');
+    });
+
+    it('falls back to the console transport when the list is empty', () => {
+      const loggerWithNoSinks = new StructuredLogger([]);
+
+      loggerWithNoSinks.log('still.logged');
+
+      expect(lastRecord().message).toBe('still.logged');
+    });
+  });
 });
