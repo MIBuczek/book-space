@@ -1966,6 +1966,15 @@ contracts, `ui-conventions.md`, `backend-conventions.md`) and
   an invalid expression the driver rejects. The legacy search used a string `includes`; a regex
   is the closest MongoDB equivalent, so it has to be made a literal first. The DTO also bounds
   the length (125), so a pathological term is refused at the boundary rather than compiled.
+- **The tenant-name search is a substring regex and deliberately has no index (#258).** MongoDB
+  cannot bound an index scan with an unanchored case-insensitive regex, so `personName` carries no
+  index and the filter rides the recency index the period already uses. A prefix anchor or a
+  `$text` index would be index-served and would break FR-021 — `owal` must still find "Kowalski" —
+  and `performance.integration.spec.ts` measures that adding `{personName: 1}` changes the plan
+  not at all, so the index would be write cost only. The bound is the period: the public calendar
+  must name one, staff default to the academic year, and `all=true` is administrator-only. Do not
+  "fix" this by adding an index; the decision and its numbers are in `data-model.md`.
+
 - **Guards must be attached per route when one route in a controller is public.**
   `BuildingController`'s list is public (`OptionalJwtAuthGuard`) while its single read and
   writes are staff-only. A class-level `@UseGuards(AuthGuard('jwt'), RolesGuard)` runs *before*

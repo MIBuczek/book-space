@@ -206,6 +206,12 @@ const buildBookingQuery = (filter: IBookingListFilter): Record<string, unknown> 
     // regex, with the term escaped so it is a substring rather than a pattern. `nick` is
     // not searched: FR-021 names the tenant name, and `nick` is a public calendar label,
     // not an identifier staff look a booking up by.
+    //
+    // No index can serve this: MongoDB cannot bound an index scan with an unanchored
+    // case-insensitive regex, so the filter is applied to the rows the period's recency
+    // index returns. The period is the bound — the public calendar must name one and staff
+    // default to the academic year — and `data-model.md` ("Searching the tenant name")
+    // records why a prefix anchor and a text index were rejected for changing FR-021.
     query.personName = {$regex: escapeRegExp(filter.search.trim()), $options: 'i'};
   }
   if (filter.from !== undefined || filter.to !== undefined) {

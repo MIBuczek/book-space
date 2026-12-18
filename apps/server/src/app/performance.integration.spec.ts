@@ -2,6 +2,7 @@ import {getModelToken} from '@nestjs/mongoose';
 import {performance} from 'node:perf_hooks';
 import {currentAcademicYearRange} from '@booking/date-time';
 import {createMongoTestContext, MongoTestContext} from '../testing/mongo-test-context';
+import {buildBookingQuery} from './bookings/list/booking-list';
 
 /**
  * Booking read performance against a year of data (T050, NFR-009, SC-006, issue #54).
@@ -36,6 +37,11 @@ describe('booking read performance over HTTP', () => {
   let bookingModel: {
     insertMany: (docs: Array<Record<string, unknown>>) => Promise<unknown>;
     createIndexes: () => Promise<unknown>;
+    collection: {
+      createIndex: (keys: Record<string, unknown>) => Promise<unknown>;
+      dropIndex: (name: string) => Promise<unknown>;
+    };
+    countDocuments: (filter: Record<string, unknown>) => Promise<number>;
     find: (filter: Record<string, unknown>) => {
       sort: (spec: Record<string, unknown>) => {
         limit: (n: number) => {explain: (verbosity: string) => Promise<unknown>};
@@ -59,12 +65,21 @@ describe('booking read performance over HTTP', () => {
   const academicFrom = academic.from.getTime();
   const academicTo = academic.to.getTime();
 
-  const bookingDoc = (createdAt: number, clientId?: string): Record<string, unknown> => ({
+  // One in twenty tenants is called Nowak, so a search for that name matches 60 of the
+  // 1 200 in-year rows: enough to be worth indexing, selective enough that the plan has to
+  // read the period to find them.
+  const NOWAK_EVERY = 20;
+
+  const bookingDoc = (
+    createdAt: number,
+    clientId?: string,
+    personName = 'Jan Kowalski'
+  ): Record<string, unknown> => ({
     type: 'INDIVIDUAL',
     place: {place: 'hala-sportowa', city: CITY},
     size: '1/1',
     nick: 'Rezerwacja Kowalscy',
-    personName: 'Jan Kowalski',
+    personName,
     personEmail: 'jan@example.com',
     personPhone: '500100200',
     month: 3,
@@ -121,7 +136,13 @@ describe('booking read performance over HTTP', () => {
     for (let index = 0; index < IN_YEAR; index += 1) {
       const createdAt = academicFrom + Math.floor(((academicTo - academicFrom) * index) / IN_YEAR);
       // The first CSV_BOOKINGS in-year rows carry the client, so its CSV has exactly that many.
-      docs.push(bookingDoc(createdAt, index < CSV_BOOKINGS ? clientId : undefined));
+      docs.push(
+        bookingDoc(
+          createdAt,
+          index < CSV_BOOKINGS ? clientId : undefined,
+          index % NOWAK_EVERY === 0 ? 'Anna Nowak' : 'Jan Kowalski'
+        )
+      );
     }
     for (let index = 0; index < OUT_OF_YEAR; index += 1) {
       docs.push(bookingDoc(academicFrom - (index + 1) * 3_600_000));
@@ -242,5 +263,128 @@ describe('booking read performance over HTTP', () => {
     // every one of the 1 500 rows; the bound is far above the 50-row page and far below
     // the collection, so it fails only if the index stopped being used.
     expect(explained.executionStats.totalDocsExamined).toBeLessThan(IN_YEAR + OUT_OF_YEAR);
+  });
+  /**
+   * The tenant-name search (FR-021, #258).
+   *
+   * `search` becomes an unanchored, case-insensitive regex, and MongoDB cannot use an index to
+   * bound one. The question is therefore not "does the search have an index" but "does the search
+   * *defeat* the index the list already uses", and these cases answer it with the query the
+   * service actually builds (`buildBookingQuery`, not a copy of it):
+   *
+   *  - the period still drives the recency index, and the regex is a residual filter over the rows
+   *    in the period — so the 300 out-of-year rows are never read;
+   *  - the matching stays a case-insensitive substring (FR-021), including a term that sits in the
+   *    middle of the name, which a prefix-anchored implementation would not find;
+   *  - adding a `personName` index does not change any of that, which is why the issue is closed by
+   *    a decision and a measurement rather than by an index (`data-model.md`, "Searching the tenant
+   *    name").
+   */
+  describe('tenant-name search (FR-021, #258)', () => {
+    const NOWAK_COUNT = IN_YEAR / NOWAK_EVERY;
+    const KOWALSKI_COUNT = IN_YEAR - NOWAK_COUNT;
+
+    /** The criteria the service sends for a search over the seeded academic year. */
+    const criteriaFor = (search: string) =>
+      buildBookingQuery({
+        archive: false,
+        accepted: true,
+        from: new Date(academicFrom),
+        to: new Date(academicTo),
+        search,
+      });
+
+    const findStage = (
+      node: Record<string, unknown> | undefined,
+      want: string
+    ): Record<string, unknown> | undefined => {
+      if (!node || typeof node.stage !== 'string') {
+        return undefined;
+      }
+      if (node.stage === want) {
+        return node;
+      }
+      return findStage(node.inputStage as Record<string, unknown> | undefined, want);
+    };
+
+    const explain = async (search: string) => {
+      const explained = (await bookingModel
+        .find(criteriaFor(search))
+        .sort({createdAt: -1, _id: -1})
+        .limit(50)
+        .explain('executionStats')) as {
+        queryPlanner: {winningPlan: Record<string, unknown>};
+        executionStats: {totalDocsExamined: number; nReturned: number};
+      };
+
+      const stages: string[] = [];
+      const collect = (node: Record<string, unknown> | undefined): void => {
+        if (!node || typeof node.stage !== 'string') {
+          return;
+        }
+        stages.push(node.stage);
+        collect(node.inputStage as Record<string, unknown> | undefined);
+      };
+      collect(explained.queryPlanner.winningPlan);
+
+      return {explained, stages, ixscan: findStage(explained.queryPlanner.winningPlan, 'IXSCAN')};
+    };
+
+    it('reaches the query through the route and returns only the matches', async () => {
+      const token = await signIn('search@example.com', 'OFFICE');
+
+      const {status, ms, body} = await timed('/bookings?search=nowak', token);
+      report('booking list with a tenant-name search', ms);
+
+      expect(status).toBe(200);
+      const page = JSON.parse(body) as {items: Array<{personName: string}>; total: number};
+      expect(page.total).toBe(NOWAK_COUNT);
+      expect(page.items.every((item) => item.personName === 'Anna Nowak')).toBe(true);
+      expect(ms).toBeLessThan(2000);
+    });
+
+    it('serves the search from the recency index rather than a collection scan', async () => {
+      const {stages, explained} = await explain('nowak');
+
+      expect(stages).toContain('IXSCAN');
+      expect(stages).not.toContain('COLLSCAN');
+      // Printed so the cost is visible in CI, not only asserted: a selective search reads the
+      // period, which is the bound this decision accepts.
+      console.log(
+        `[#258] tenant-name search examined ${explained.executionStats.totalDocsExamined} of ${IN_YEAR} in-year rows`
+      );
+      // The period bounds the search: the regex is applied to the rows the index returns, so the
+      // 300 out-of-year rows are never examined even though their tenant is a match.
+      expect(explained.executionStats.totalDocsExamined).toBeLessThanOrEqual(IN_YEAR);
+    });
+
+    it('matches case-insensitively, as a substring, and only the period asked for (FR-021)', async () => {
+      // A term from the middle of the name. A prefix-anchored implementation — the one change that
+      // would let an index on `personName` serve the query — returns nothing here.
+      expect(await bookingModel.countDocuments(criteriaFor('owal'))).toBe(KOWALSKI_COUNT);
+      expect(await bookingModel.countDocuments(criteriaFor('nowak'))).toBe(NOWAK_COUNT);
+      expect(await bookingModel.countDocuments(criteriaFor('NOWAK'))).toBe(NOWAK_COUNT);
+      // The 300 out-of-year rows are Kowalski too, and the academic-year range must exclude them.
+      expect(await bookingModel.countDocuments(criteriaFor('Kowalski'))).toBe(KOWALSKI_COUNT);
+      // Escaped: unescaped, `n.wak` would match "Nowak"; as a literal it matches nothing.
+      expect(await bookingModel.countDocuments(criteriaFor('n.wak'))).toBe(0);
+    });
+
+    it('is not made index-served by an index on personName', async () => {
+      // The naive fix, measured rather than argued: an unanchored case-insensitive regex cannot
+      // bound an index scan, so the planner keeps driving from the recency index and reads the same
+      // number of documents. The index would cost writes and buy nothing.
+      // `Model.createIndex` does not exist in Mongoose; the index API is on the collection.
+      await bookingModel.collection.createIndex({personName: 1});
+      try {
+        const {stages, ixscan, explained} = await explain('nowak');
+
+        expect(stages).not.toContain('COLLSCAN');
+        expect(ixscan?.indexName).not.toBe('personName_1');
+        expect(explained.executionStats.totalDocsExamined).toBeLessThanOrEqual(IN_YEAR);
+      } finally {
+        await bookingModel.collection.dropIndex('personName_1');
+      }
+    });
   });
 });
