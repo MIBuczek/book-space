@@ -75,6 +75,40 @@ jobs:
           fi
           echo "$GITHUB_SHA is on main."
 
+      # The whole topology is one resource group, so it is torn down when it is not in use, and a
+      # dispatch against a torn-down deployment must say so instead of failing inside `azure/login`
+      # with an AADSTS code. All eight are **repository-level** variables by contract (README,
+      # docs/operations.md): this job has no `environment:`, so an environment-scoped copy would
+      # read as unset here and refuse a deployment that is in fact provisioned.
+      - name: Refuse an unprovisioned deployment
+        env:
+          VARS: ${{ toJSON(vars) }}
+        run: |
+          set -euo pipefail
+          guid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          missing=''
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID RESOURCE_GROUP \
+                      ACR_NAME ACR_LOGIN_SERVER API_APP_NAME UI_APP_NAME; do
+            value=$(jq -r --arg n "$name" '.[$n] // ""' <<<"$VARS")
+            printf '%-22s %s\n' "$name" "${value:-<unset>}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::The deployment is not provisioned:$missing unset. Provision it and set the variables (docs/operations.md, 'Provision, park and tear down'), then dispatch again."
+            exit 1
+          fi
+          # A resource id or a principal id pasted where the client id belongs is a GUID too, and
+          # AADSTS reports it as "not found", which reads like a deleted identity. The three ids
+          # below are all GUIDs; the registry login server is a host name.
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
+            value=$(jq -r --arg n "$name" '.[$n]' <<<"$VARS")
+            if ! [[ "$value" =~ $guid ]]; then
+              echo "::error::$name is not a GUID. AZURE_CLIENT_ID must be the identity's clientId (az identity show --query clientId), not its principalId or resource id."
+              exit 1
+            fi
+          done
+          echo "The deployment is provisioned and the variables are set."
+
       # `ci.yml` runs on `push` to `main` as well as on a pull request, so the commit a squash merge
       # produced has a run of its own. A pull request's run has a different `head_sha`, so it cannot
       # be mistaken for this one.
@@ -134,6 +168,10 @@ jobs:
         run: echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to Azure (OIDC)
+        id: login
+        # Not fatal here, so the next step can explain it: `azure/login` fails with an AADSTS code
+        # and masks the client id, which reads like an unfixable error rather than a teardown.
+        continue-on-error: true
         uses: azure/login@v3
         with:
           # Client, tenant and subscription ids are not secrets: they identify the federated
@@ -142,6 +180,18 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Explain a failed login
+        if: steps.login.outcome == 'failure'
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          set -euo pipefail
+          echo "::error::azure/login failed."
+          bash .github/scripts/explain-login-failure.sh build-and-push
+          exit 1
 
       - name: Log in to the container registry
         # `az acr login` uses the OIDC token just obtained, so no registry password is stored
@@ -187,11 +237,27 @@ jobs:
           fetch-depth: 0
 
       - name: Log in to Azure (OIDC)
+        id: login
+        # See the note on the build job's login: the failure is explained by the next step, which is
+        # the one that fails the job.
+        continue-on-error: true
         uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Explain a failed login
+        if: steps.login.outcome == 'failure'
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          set -euo pipefail
+          echo "::error::azure/login failed."
+          bash .github/scripts/explain-login-failure.sh deploy
+          exit 1
 
       # The staging slot is where the new revision is validated before it takes traffic
       # (FR-015). Both apps are updated; a failure here stops before any swap, so the running

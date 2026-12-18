@@ -594,6 +594,12 @@ Dispatch it from `main`, after the CI run for that commit is green. A `preflight
 release otherwise — a commit that is not on `main`, one with no CI run, one whose CI is still
 running, and one whose CI failed — so the manual trigger cannot become a way around the gate.
 
+It also refuses a dispatch when the deployment is **not provisioned**: the whole topology is one
+resource group, so it is deleted when it is not in use, and the eight variables the release reads
+are then unset. Provisioning it, parking it and bringing it back — with the federated credential
+each job needs — is in
+[`docs/operations.md`](docs/operations.md#provision-park-and-tear-down).
+
 1. Both images are built and pushed to Azure Container Registry, tagged with the commit SHA
    and `:main`. The SHA tag is the immutable deploy target; `:main` is a convenience.
 2. Both apps are deployed to their **staging slot**, warmed, and smoke-tested.

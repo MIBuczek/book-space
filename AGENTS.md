@@ -1834,6 +1834,32 @@ infrastructure is `infra/bicep/` and the release is `.github/workflows/release.y
   - **The gate aggregates three jobs** (`success,success,success`), so its `needs` list and the
     expected string move together. The `Release` check is not a branch-protection check; `main`
     requires `CI` only.
+- **The release refuses an unprovisioned deployment, and that is what makes a parked deployment
+  safe (#260).** The whole topology is one resource group, so it is deleted when it is not in use.
+  `preflight` therefore checks the eight `vars` before anything is built and fails with the list of
+  the unset ones, and it rejects a non-GUID `AZURE_CLIENT_ID` — a `principalId` or a resource id
+  pasted there is a GUID-shaped mistake that AADSTS reports as "not found", i.e. as a deleted
+  identity. Two traps:
+  - **All eight are repository-level variables.** `preflight` has no `environment:`, so an
+    environment-scoped copy reads as unset there and refuses a deployment that is in fact
+    provisioned. `deploy` would see it; `preflight` cannot.
+  - **`azure/login` masks the client id.** `LoginConfig` calls `core.setSecret` on the service
+    principal id, which is why the AADSTS message shows `***`. A later step echoing the full value
+    is masked too, so `.github/scripts/explain-login-failure.sh` prints a `prefix…suffix`, which
+    survives masking and is enough to compare against `az identity list --query "[].clientId"`.
+  Both login steps are `continue-on-error: true` with an `Explain a failed login` step after them;
+  that step is what fails the job, so a login failure cannot be swallowed.
+- **A `dev` deployment cannot log in the `production` deploy job.** `dev.bicepparam` pins
+  `githubEnvironment = 'dev'` and `infra/cli/deploy.sh` defaults `GITHUB_ENV=dev`, while
+  `release.yml`'s `deploy` job runs in the `production` environment. `build-and-push` succeeds —
+  it presents `ref:refs/heads/main`, which both param files create — and `deploy` fails with
+  `AADSTS70021`. Deploy the release path with `prod.bicepparam`, or pass
+  `githubEnvironment=production`.
+- **An empty App Service plan still bills.** Deleting the apps but keeping the group leaves the plan
+  (and a DocumentDB cluster, which bills until the cluster itself is deleted) on the invoice.
+  `az group delete` is the teardown; it also removes the managed identities, so re-provisioning
+  produces a **new** `AZURE_CLIENT_ID` and the variable has to be re-set.
+
 - **Region defaults to Poland Central, and it is a parameter.** `location` in `main.bicep` (and
   the params files) defaults to `polandcentral`; the data is personal data and the users are in
   Poland, so the region is a data-residency decision the operator can review and change without
