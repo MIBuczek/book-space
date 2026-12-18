@@ -130,7 +130,9 @@ describe('ensure-collections', () => {
       const bookings = await indexKeys(ctx.uri, 'bookings');
       expect(bookings).toContain(JSON.stringify({createdAt: -1, _id: -1}));
       expect(bookings).toContain(JSON.stringify({'place.city': 1, 'place.place': 1, 'bookedTimes.day': 1}));
-      expect(bookings).toContain(JSON.stringify({clientId: 1, accepted: 1}));
+      expect(bookings).toContain(
+        JSON.stringify({clientId: 1, accepted: 1, 'bookedTimes.day': 1})
+      );
     });
 
     it('is idempotent — a second run creates nothing new and exits 0', async () => {

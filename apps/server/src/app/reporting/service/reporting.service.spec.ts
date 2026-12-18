@@ -81,4 +81,67 @@ describe('ReportingService', () => {
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(clientModel.find).not.toHaveBeenCalled();
   });
+
+  // #257: the combined export asked the database once per client, so its cost grew with the
+  // client list rather than with the data it prints. One query is the whole fix, and a stub is
+  // the only place the call count is visible — over HTTP it is indistinguishable.
+  it('asks for every client in one query, not one per client', async () => {
+    const clients = [
+      {_id: 'c1', name: 'Klub A'},
+      {_id: 'c2', name: 'Klub B'},
+      {_id: 'c3', name: 'Klub C'}
+    ];
+    clientModel.find.mockReturnValue({lean: () => Promise.resolve(clients)});
+    bookingModel.find.mockReturnValue({lean: () => Promise.resolve([])});
+
+    await service.csv({fromTheBeginning: true});
+
+    expect(bookingModel.find).toHaveBeenCalledTimes(1);
+    expect(bookingModel.find.mock.calls[0][0]).toMatchObject({
+      clientId: {$in: ['c1', 'c2', 'c3']},
+      accepted: true
+    });
+  });
+
+  // The range used to be applied in memory, so a one-month report loaded the client's whole
+  // history. `$elemMatch` is what MongoDB can bound on a multikey field (see the service), and
+  // it is also the report's own meaning: one slot inside the window.
+  it('pushes the range into the query as an $elemMatch on the slot day', async () => {
+    clientModel.findOne.mockReturnValue({lean: () => Promise.resolve(leanClient)});
+    bookingModel.find.mockReturnValue({lean: () => Promise.resolve([])});
+
+    await service.summary({
+      clientId: 'c1',
+      fromMonth: new Date('2026-03-01T00:00:00Z'),
+      toMonth: new Date('2026-03-01T00:00:00Z')
+    });
+
+    const filter = bookingModel.find.mock.calls[0][0] as {
+      bookedTimes: {$elemMatch: {day: {$gte: Date; $lte: Date}}};
+    };
+    expect(filter.bookedTimes.$elemMatch.day.$gte).toBeInstanceOf(Date);
+    expect(filter.bookedTimes.$elemMatch.day.$lte).toBeInstanceOf(Date);
+    expect(filter.bookedTimes.$elemMatch.day.$gte.getTime()).toBeLessThan(
+      filter.bookedTimes.$elemMatch.day.$lte.getTime()
+    );
+  });
+
+  it('reads the whole history without a day bound when fromTheBeginning is set', async () => {
+    clientModel.findOne.mockReturnValue({lean: () => Promise.resolve(leanClient)});
+    bookingModel.find.mockReturnValue({lean: () => Promise.resolve([])});
+
+    await service.summary({clientId: 'c1', fromTheBeginning: true});
+
+    const filter = bookingModel.find.mock.calls[0][0] as Record<string, unknown>;
+    expect(filter).not.toHaveProperty('bookedTimes');
+  });
+
+  it('skips the booking query when there are no clients', async () => {
+    clientModel.find.mockReturnValue({lean: () => Promise.resolve([])});
+
+    const csv = await service.csv({fromTheBeginning: true});
+
+    expect(bookingModel.find).not.toHaveBeenCalled();
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+  });
 });

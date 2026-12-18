@@ -106,8 +106,8 @@ export class ClientService {
    * party to it, so removing the client would orphan the booking and — because the summary
    * is built from `clientId` — silently drop it from every report. A `409` names the
    * situation and points at the supported alternative, deactivation. The reference test is
-   * one `countDocuments` on `clientId`, which the `{clientId: 1, accepted: 1}` index
-   * already serves.
+   * one `countDocuments` on `clientId`, which the `{clientId: 1, accepted: 1,
+   * 'bookedTimes.day': 1}` index already serves — `clientId` is its prefix.
    */
   async deleteClient(_id: string) {
     try {

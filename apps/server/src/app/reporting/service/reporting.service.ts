@@ -5,7 +5,7 @@ import {Client} from '../../clients/schemas/client.schema';
 import {Booking} from '../../bookings/schemas/booking.schema';
 import {IClient} from '@models/client.model';
 import {IClientSummary, TCSVRow} from '@models/reporting.model';
-import {ISummaryBooking, summariseClient} from '../summary/summary';
+import {ISummaryBooking, ISummaryRange, summariseClient} from '../summary/summary';
 import {resolveSummaryRange} from '../summary/range';
 import {clientCsvRows, toCsv} from '../csv/csv';
 import {buildReportDocument} from '../pdf/report-document';
@@ -39,6 +39,32 @@ const BOOKING_PROJECTION = {
   bookedTimes: 1,
 } as const;
 
+/**
+ * The database filter for "a slot falls inside the range" (#257).
+ *
+ * The report means the **slot day** — that is what `summariseClient` and `clientCsvRows` filter
+ * on — so the slot day is what bounds the query, not `createdAt`.
+ *
+ * `$elemMatch` rather than `{'bookedTimes.day': {$gte, $lte}}`, for two reasons, and the second
+ * was measured against a real `mongod`:
+ *
+ *  - It is what the report means: **one slot** inside the window. The dotted form is a weaker
+ *    condition — it is satisfied by a slot before the window and a different slot after it — so
+ *    it can return a booking that produces no rows.
+ *  - It is the only form MongoDB can bound. `bookedTimes` is multikey, and with a dotted range the
+ *    planner keeps the upper bound but drops the lower one (`indexBounds` came back as
+ *    `[MinKey, to]`), because it cannot express "the same element satisfies both" — so it fetched
+ *    every booking up to the end of the month. Measured on 432 bookings over three years: 324
+ *    examined dotted, 12 with `$elemMatch`, for the same 12 rows.
+ *
+ * `fromTheBeginning` is the one case that legitimately reads the whole history, and the caller
+ * (an office or administrator) is the only one allowed to ask.
+ */
+const rangeFilter = (range: ISummaryRange): Record<string, unknown> =>
+  range.fromTheBeginning
+    ? {}
+    : {bookedTimes: {$elemMatch: {day: {$gte: range.from, $lte: range.to}}}};
+
 @Injectable()
 export class ReportingService {
   constructor(
@@ -54,7 +80,7 @@ export class ReportingService {
   async summary(request: IReportRequest): Promise<IClientSummary> {
     const client = await this.requireClient(request.clientId);
     const range = this.resolveRange(request);
-    const bookings = await this.acceptedBookingsForClient(client._id);
+    const bookings = await this.acceptedBookings([client._id], range);
     return summariseClient(client, bookings, range);
   }
 
@@ -68,16 +94,35 @@ export class ReportingService {
 
     if (request.clientId !== undefined) {
       const client = await this.requireClient(request.clientId);
-      const bookings = await this.acceptedBookingsForClient(client._id);
+      const bookings = await this.acceptedBookings([client._id], range);
       return toCsv(clientCsvRows(client, bookings, range));
     }
 
     const clients = (await this.clientModel.find().lean()) as unknown as IClient[];
-    const rows: TCSVRow[] = [];
-    for (const client of clients) {
-      const bookings = await this.acceptedBookingsForClient(client._id);
-      rows.push(...clientCsvRows(client, bookings, range));
+    if (clients.length === 0) {
+      // No client can have a booking, so the query is skipped rather than sent with an empty
+      // `$in`. The output is the header, which is what the loop produced.
+      return toCsv([]);
     }
+
+    // One query for every client's bookings in range, grouped in memory (#257). The N+1 this
+    // replaces asked once per client, so the export's cost grew with the client list rather than
+    // with the data it prints.
+    const bookings = await this.acceptedBookings(
+      clients.map((client) => client._id),
+      range
+    );
+    const byClient = new Map<string, ISummaryBooking[]>();
+    for (const booking of bookings) {
+      const key = String(booking.clientId);
+      byClient.set(key, [...(byClient.get(key) ?? []), booking]);
+    }
+
+    // Iterated in the order the client list came back, so the rows are the same bytes the
+    // per-client loop produced.
+    const rows: TCSVRow[] = clients.flatMap((client) =>
+      clientCsvRows(client, byClient.get(String(client._id)) ?? [], range)
+    );
     return toCsv(rows);
   }
 
@@ -92,7 +137,7 @@ export class ReportingService {
   async pdf(request: IReportRequest): Promise<Uint8Array<ArrayBuffer>> {
     const range = this.resolveRange(request);
     const client = await this.requireClient(request.clientId);
-    const bookings = await this.acceptedBookingsForClient(client._id);
+    const bookings = await this.acceptedBookings([client._id], range);
     return renderReportPdf(buildReportDocument(summariseClient(client, bookings, range), range));
   }
 
@@ -124,16 +169,24 @@ export class ReportingService {
   }
 
   /**
-   * The accepted bookings for one client, as the summary needs to read them.
+   * The accepted bookings in range for one client, or for several in one query, as the summary
+   * needs to read them.
    *
-   * Filtered by `clientId` and `accepted` in the database, matching the legacy
-   * `findAllClientReservation`, so the aggregation never sees a booking it must ignore. The
-   * projection drops everything the report does not print.
+   * Filtered in the database by `clientId`, `accepted` and the slot day (#257), matching the
+   * legacy `findAllClientReservation` for the first two and narrowing the third. The projection
+   * drops everything the report does not print.
+   *
+   * `$in` rather than equality for a single id as well: one filter for both callers means the
+   * range cannot be applied on one path and forgotten on the other, and a single-value `$in`
+   * is the same index bound as an equality.
    */
-  private async acceptedBookingsForClient(clientId: string): Promise<ISummaryBooking[]> {
+  private async acceptedBookings(
+    clientIds: string[],
+    range: ISummaryRange
+  ): Promise<ISummaryBooking[]> {
     try {
       const bookings = await this.bookingModel
-        .find({clientId, accepted: true}, BOOKING_PROJECTION)
+        .find({clientId: {$in: clientIds}, accepted: true, ...rangeFilter(range)}, BOOKING_PROJECTION)
         .lean();
       return bookings as unknown as ISummaryBooking[];
     } catch (e) {

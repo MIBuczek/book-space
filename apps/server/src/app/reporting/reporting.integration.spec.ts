@@ -232,6 +232,37 @@ describe('reporting over HTTP', () => {
       const text = await response.text();
       expect(text).toContain('Klub A');
       expect(text).toContain('Klub B');
+
+      // One row per booking, grouped by client in the order the client list comes back (#257
+      // fetches both clients' bookings in a single query and groups them in memory, so the
+      // order is a property of the grouping rather than of the query's result order).
+      const lines = text.trimEnd().split('\r\n');
+      expect(lines).toHaveLength(3);
+      expect(lines[1]).toContain('Klub A');
+      expect(lines[2]).toContain('Klub B');
+    });
+
+    it('leaves a booking outside the range out of the combined export', async () => {
+      const token = await signIn('office@example.com', 'OFFICE');
+      const clientId = await createClient();
+      await createBooking(clientId);
+      await createBooking(clientId, {
+        bookedTimes: [
+          {
+            day: new Date('2025-03-04T10:00:00Z'),
+            startHours: new Date('2025-03-04T10:00:00Z'),
+            endHours: new Date('2025-03-04T11:00:00Z'),
+            status: 'DONE',
+          },
+        ],
+      });
+
+      const response = await get(`/reporting/summary.csv?${range}`, token);
+      const text = await response.text();
+
+      // The range is pushed into the query now (#257), so this is the case that would catch a
+      // filter that reached the database but not the report — or the reverse.
+      expect(text.trimEnd().split('\r\n')).toHaveLength(2);
     });
 
     it('refuses an employee', async () => {
