@@ -261,8 +261,16 @@ BookingSchema.index({createdAt: -1, _id: -1});
 BookingSchema.index({'place.city': 1, 'place.place': 1, 'bookedTimes.day': 1});
 
 /**
- * The per-client reporting read (FR-043, data-model.md): every booking for one client,
- * narrowed by whether it was accepted. `clientId` leads because it is the most selective
- * field the report has.
+ * The per-client reporting read (FR-043, data-model.md): one client's accepted bookings, bounded
+ * by the slot day the report is taken over (#257).
+ *
+ * `clientId` leads because it is the most selective field the report has, and `accepted` is the
+ * equality that follows it. `bookedTimes.day` is last because the report ranges over it: without
+ * it the planner stops its bounds at `accepted` and the day filter is applied after every
+ * accepted booking of the client has been fetched — the whole history, for one month's report.
+ *
+ * This key supersedes `{clientId, accepted}`, which is its prefix: the two-key index served
+ * nothing this one does not, so keeping both would be write cost for no read. A deployment that
+ * already has the old key can drop it (`db.bookings.dropIndex({clientId: 1, accepted: 1})`).
  */
-BookingSchema.index({clientId: 1, accepted: 1});
+BookingSchema.index({clientId: 1, accepted: 1, 'bookedTimes.day': 1});

@@ -1982,6 +1982,33 @@ on-call procedure are in `docs/operations.md`; the traps are here.
   `alerts.yml` into, and a YAML nobody loads is worse than a query a human can run. When a collector
   exists the queries move verbatim.
 
+## Reporting reads (#257)
+
+`ReportingService` reads accepted bookings for one client, or for all of them, bounded by the
+report's month range. Three traps, all measured.
+
+- **The reporting range filter is `{bookedTimes: {$elemMatch: {day: {$gte, $lte}}}}`, and the
+  `$elemMatch` is load-bearing twice.** It is the report's own meaning — *a* slot inside the window
+  — while the dotted `{'bookedTimes.day': {$gte, $lte}}` is satisfied by one slot before the window
+  and another after it. And `bookedTimes` is multikey, so with the dotted range MongoDB keeps the
+  upper bound and drops the lower one (`indexBounds` = `[MinKey, to]`): the scan starts at the
+  beginning of the collection and filters after the fetch. On 432 bookings over three years, for a
+  one-month report: **324 documents examined dotted, 12 with `$elemMatch`**, same 12 rows. A spec
+  that only asserts the key (`{clientId, accepted, bookedTimes.day}`) passes with either form.
+- **The combined export is one query, not one per client.** `csv()` without a `clientId` fetches
+  `{clientId: {$in: ids}, accepted: true, …range}` once and groups in memory, iterating the client
+  list so the row order is what the per-client loop produced. The call count is invisible over
+  HTTP, so the regression guard is the unit spec's `bookingModel.find` assertion: three clients
+  must produce exactly one call.
+- **`{clientId: 1, accepted: 1}` is gone, replaced by `{clientId: 1, accepted: 1,
+  'bookedTimes.day': 1}`.** The two-key key is the new one's prefix, so it served nothing the new
+  one does not; keeping both would be write cost for no read. `ensure-collections` creates the new
+  key from the schema, but it does not drop the old one — an existing deployment should
+  (`db.bookings.dropIndex({clientId: 1, accepted: 1})`).
+- **`$in` for a single client id as well, deliberately.** One filter serves the single-client
+  summary, the PDF and the combined export, so the range cannot be applied on one path and
+  forgotten on another; a single-value `$in` is the same index bound as an equality.
+
 ## Constitution
 
 `.specify/memory/constitution.md` (v1.0.0) is binding. It supersedes other practices, so

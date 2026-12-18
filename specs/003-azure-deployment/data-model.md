@@ -26,7 +26,7 @@ the infra-as-code are checked against.
 | `buildings` | `{city: 1, property: 1}` | **unique** | one facility per city |
 | `bookings` | `{createdAt: -1, _id: -1}` | plain | recency list, total order |
 | `bookings` | `{place.city: 1, place.place: 1, bookedTimes.day: 1}` | plain | conflict range query |
-| `bookings` | `{clientId: 1, accepted: 1}` | plain | per-client reads |
+| `bookings` | `{clientId: 1, accepted: 1, bookedTimes.day: 1}` | plain | per-client report, bounded by the slot day (#257) |
 | `clients` | `{name: 1}` | plain | paged/searchable list |
 | `clients` | `{name: 1, _id: 1}` | plain | list total order (tie-break) |
 

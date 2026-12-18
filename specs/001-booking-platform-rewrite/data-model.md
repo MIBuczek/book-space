@@ -183,10 +183,25 @@ tool (T041) and the UI form (T035) still carry it; nothing that decides a confli
   slot day, which is what the conflict queries filter on (T054). Replaces the former
   `{city, place, month, accepted, archive}` key: an index led by the scalar `month` cannot
   serve a query that ranges over the slot days.
-- `{ clientId: 1, accepted: 1 }`
+- `{ clientId: 1, accepted: 1, bookedTimes.day: 1 }` — the reporting read (#257): one client's
+  accepted bookings, bounded by the slot day the report is taken over. Without the day key the
+  planner stops its bounds at `accepted` and the day filter is applied to every booking the client
+  ever made, which is how a one-month report read ten years of history. It supersedes
+  `{ clientId: 1, accepted: 1 }`, whose prefix it is; a deployment that already has the two-key
+  index can drop it.
 - `{ createdAt: -1, _id: -1 }` — `createdAt` alone is not a total order, so two bookings
   created in the same millisecond could swap between pages and a record could be skipped or
   repeated. `_id` trailing it is what makes the list's sort a stable cursor.
+
+**The reporting range is an `$elemMatch`, not a dotted day range** (#257). The report asks for
+"a booking with **a slot** inside the window", and only `{bookedTimes: {$elemMatch: {day: {$gte,
+$lte}}}}` says that. `{'bookedTimes.day': {$gte, $lte}}` is a weaker condition — satisfied by one
+slot before the window and a different slot after it — and, because `bookedTimes` is multikey, it
+is also the form MongoDB cannot bound: `indexBounds` comes back as `[MinKey, to]`, the lower bound
+dropped, so the scan starts at the beginning of the collection and filters after the fetch.
+Measured on 432 bookings over three years, for a one-month report: 324 documents examined dotted,
+12 with `$elemMatch`, for the same 12 rows. The key is what makes the read index-served; the
+`$elemMatch` is what makes it bounded.
 
 **Searching the tenant name** (FR-021, #258). The list's `search` is a case-insensitive
 *substring* match on `personName`, built as `{$regex: escapeRegExp(term), $options: 'i'}`. MongoDB
