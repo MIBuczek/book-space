@@ -83,9 +83,11 @@ in Key Vault references.
 
 ## D. Release — build, push, deploy
 
-1. Merge to `main`.
-2. `release.yml` runs: builds both images, pushes `book-space-{server,ui}:<sha>`, deploys to the
-   **staging slot**, smoke-tests, then **swaps** it into production.
+1. Merge to `main`, and wait for the post-merge CI run to go green.
+2. Dispatch the release from `main` (`gh workflow run release.yml --ref main`). It builds both
+   images, pushes `book-space-{server,ui}:<sha>`, deploys to the **staging slot**, smoke-tests,
+   then **swaps** it into production. A merge does not deploy; the preflight refuses a commit CI
+   has not approved.
 3. **Verify through the frontend** (the backend is private — plan § D7):
 
    ```bash
@@ -114,7 +116,8 @@ database is private too.
 ## F. Definition of done
 
 - [ ] CI green on the PR (lint, tests, build, secret scan).
-- [ ] `release.yml` deploys on merge with **no stored Azure secret** (OIDC) and swaps a slot.
+- [ ] `release.yml` deploys on a **manual dispatch** with **no stored Azure secret** (OIDC) and
+      swaps a slot.
 - [ ] The API runs against Azure DocumentDB; the twelve facilities and the migrated bookings are
       present.
 - [ ] The compatibility assessment (FR-018) was run and its findings are recorded.

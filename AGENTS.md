@@ -1814,11 +1814,26 @@ infrastructure is `infra/bicep/` and the release is `.github/workflows/release.y
   forwards the browser's host (`app-...-ui...`), and the API's App Service answers 403 for a host
   it does not own; the template uses `$proxy_host`. nginx resolves `API_UPSTREAM` at startup, so
   the UI container also needs `WEBSITE_DNS_SERVER=168.63.129.16`/`WEBSITE_VNET_ROUTE_ALL=1`.
-- **`release.yml` is separate from `ci.yml`.** `ci.yml` is the merge gate and its single `CI`
-  check is what branch protection requires (FR-013); deployment runs only on a `push` to `main`.
-  Merging them would let a release path be skipped by a check that is not required, or make the
-  merge gate depend on Azure credentials. The release has its own `Release` gate job that
-  aggregates both jobs with `if: always()`.
+- **`release.yml` is separate from `ci.yml`, and it is dispatched by hand (#290, decision 6).**
+  `ci.yml` is the merge gate and its single `CI` check is what branch protection requires (FR-013);
+  the release is `workflow_dispatch` only — `gh workflow run release.yml --ref main` — because a
+  merge is a code decision and a deploy is a production decision. Merging them would let a release
+  path be skipped by a check that is not required, or make the merge gate depend on Azure
+  credentials. Three details hold the manual trigger together:
+  - **A `preflight` job is what makes "manual" safe rather than merely convenient.** It refuses a
+    commit that is not an ancestor of `main` (a dispatch can be started from any branch) and one
+    whose own `ci.yml` run on `main` did not conclude `success` — the ruleset's `bypass_mode:
+    always` lets an administrator push to `main` without the required check, so "it is on `main`"
+    is not evidence that it passed. The CI lookup is `gh api .../actions/workflows/ci.yml/runs?
+    head_sha=<sha>`; a squash merge's commit gets its own `push` run, which is why the query
+    works, so **do not drop `push: branches: [main]` from `ci.yml`** — without it every release
+    fails the preflight with "no ci.yml run exists".
+  - **The concurrency group is the constant `release`, not `release-${{ github.ref }}`.** Both
+    deploys touch the same two App Services whatever ref was dispatched, and `cancel-in-progress`
+    stays `false`: a half-finished deploy is worse than a queued one.
+  - **The gate aggregates three jobs** (`success,success,success`), so its `needs` list and the
+    expected string move together. The `Release` check is not a branch-protection check; `main`
+    requires `CI` only.
 - **Region defaults to Poland Central, and it is a parameter.** `location` in `main.bicep` (and
   the params files) defaults to `polandcentral`; the data is personal data and the users are in
   Poland, so the region is a data-residency decision the operator can review and change without

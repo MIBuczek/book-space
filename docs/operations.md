@@ -241,9 +241,20 @@ purge writes), and it stays in use for the pre-purge export and the restore rehe
 
 ### Release and rollback runbook
 
-A merge to `main` triggers the release: build both images → push to ACR tagged `:<sha>` and
-`:main` → deploy to the staging slot → warm and smoke-test through the frontend → swap into
-production. The full description is in the [README](../README.md#releases).
+A release is dispatched by hand, from `main`:
+
+```bash
+gh workflow run release.yml --ref main
+```
+
+The workflow then builds both images → pushes to ACR tagged `:<sha>` and `:main` → deploys to the
+staging slot → warms and smoke-tests through the frontend → swaps into production. A merge deploys
+nothing; `ci.yml` is the merge gate. The full description is in the
+[README](../README.md#releases).
+
+Dispatch it **after** the post-merge CI run is green: a preflight job refuses a commit that is not
+on `main`, has no CI run, is still being tested, or failed. That refusal costs nothing — no image
+is built and Azure is not called — so a premature dispatch is a red run rather than a bad release.
 
 **Rollback** (SC-006), fastest first:
 

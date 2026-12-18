@@ -68,26 +68,30 @@ All five open questions are answered; they are decisions now, not open items.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Deploy both applications to Azure from a merge to `main` (Priority: P1)
+### User Story 1 - Deploy both applications to Azure on a manual trigger (Priority: P1)
 
-A maintainer merges a change to `main`. A GitHub Actions job builds the two container images,
-pushes them to Azure Container Registry, and updates both Azure App Services so the new revision
-is live — with no manual step and no long-lived Azure credential stored in the repository.
+An operator decides that a green `main` should go live. They dispatch the release workflow; a
+GitHub Actions job builds the two container images, pushes them to Azure Container Registry, and
+updates both Azure App Services so the new revision is live — with no long-lived Azure credential
+stored in the repository.
 
 **Why this priority**: it is the whole point of the request. Without it there is no deployment.
 
-**Independent Test**: merge a trivial change to `main`; the workflow completes, and the UI and API
-respond. Re-running the workflow deploys the same commit idempotently.
+**Independent Test**: dispatch `release.yml` from `main` on a commit whose CI is green; the
+workflow completes, and the UI and API respond. Re-running it deploys the same commit idempotently.
 
 **Acceptance Scenarios**:
 
-1. **Given** a green pull request merged to `main`, **When** the release workflow runs, **Then**
-   both images are pushed to ACR and both App Services serve the new revision.
-2. **Given** the repository's CI secret scan, **When** the release workflow is inspected, **Then**
+1. **Given** a green commit on `main`, **When** the operator dispatches the release workflow,
+   **Then** both images are pushed to ACR and both App Services serve the new revision.
+2. **Given** a commit that is not on `main`, or one whose own CI run did not conclude `success`,
+   **When** the workflow is dispatched, **Then** it stops in the preflight job and nothing is
+   built, pushed or deployed.
+3. **Given** the repository's CI secret scan, **When** the release workflow is inspected, **Then**
    it authenticates to Azure with a **federated (OIDC) identity** and stores no Azure secret.
-3. **Given** a failed image build, **When** the workflow stops, **Then** the previously deployed
+4. **Given** a failed image build, **When** the workflow stops, **Then** the previously deployed
    revision keeps serving (the release is not a half-update).
-4. **Given** the API container, **When** it starts on App Service, **Then** it reads `DB_URI`,
+5. **Given** the API container, **When** it starts on App Service, **Then** it reads `DB_URI`,
    `JWT_SECRET` and the rest from **App Service settings**, not from a file in the image.
 
 ---
@@ -198,8 +202,10 @@ frontend) succeeds.
   **container on Azure App Service (Linux)**.
 - **FR-004**: Container images MUST be built by CI and stored in **Azure Container Registry**,
   tagged with the commit SHA and (for `main`) a moving tag.
-- **FR-005**: A **GitHub Actions** workflow MUST build, push and deploy on a merge to `main`, and
-  MUST authenticate to Azure using a **federated (OIDC) identity** — no stored Azure secret.
+- **FR-005**: A **GitHub Actions** workflow MUST build, push and deploy, and MUST authenticate to
+  Azure using a **federated (OIDC) identity** — no stored Azure secret. It MUST be triggered
+  **manually** (`workflow_dispatch`), and MUST refuse a commit that is not on `main` or whose own
+  CI run did not pass (decision 6).
 - **FR-006**: App Service MUST pull the images from ACR using a **managed identity**, not a
   registry password in a workflow.
 - **FR-007**: All configuration MUST come from **App Service settings** (or Key Vault references);
@@ -217,8 +223,8 @@ frontend) succeeds.
   private endpoint, the private DNS zone and the access restrictions are all deployed from the
   repository, with no manual portal step.
 - **FR-013**: The existing **CI gate** (lint, unit tests, build, secret scan) MUST remain the merge
-  gate; deployment MUST be a **separate** workflow triggered on `main`, so a red build cannot
-  deploy.
+  gate and the only required check on `main`; deployment MUST be a **separate** workflow that a
+  merge does not trigger, so a red build cannot be merged and a merge cannot deploy.
 - **FR-014**: The release MUST be **reversible**: re-deploying a previous image tag restores the
   previous revision without a code change.
 - **FR-015**: The deployment MUST use an App Service plan with **deployment slots** (Standard or
@@ -245,8 +251,9 @@ frontend) succeeds.
 
 ### Measurable Outcomes
 
-- **SC-001**: A merge to `main` results in both applications serving the new revision with **zero
-  manual steps** and **no stored Azure credential** in the repository.
+- **SC-001**: A dispatched release puts both applications on the new revision with **no stored
+  Azure credential** in the repository, and refuses a commit that CI has not approved. (The
+  original wording required "zero manual steps"; decision 6 moved the trigger, not the safety.)
 - **SC-002**: The CI client-bundle secret scan passes on the deployed UI: **no** database, JWT
   or mail credential is present in `dist/apps/ui`.
 - **SC-003**: After the migration to Azure DocumentDB, reconciliation reports **zero data loss and zero
@@ -280,6 +287,7 @@ frontend) succeeds.
 | 3 | Is the database private too? | **Yes** — private endpoint + Private Link (FR-002a) |
 | 4 | App Service plan and slots? | **Standard or higher** (PremiumV3 recommended), with **deployment slots** (FR-015) |
 | 5 | Custom domain, TLS and region? | **Custom domain + managed TLS certificate** (FR-016); **region is a parameter**, default Poland Central (FR-017) |
+| 6 | How is a release triggered? | **Manually** (`workflow_dispatch`), with a preflight that refuses a commit off `main` or one whose CI is not green (FR-005, FR-013) — reverses the original "zero manual steps" goal |
 
 **Consequence of decision 2**: because the tier is vCore, the two RU-based constraints that shaped
 the first draft of this plan (unique index only on an empty collection; a case-insensitive `$regex`
@@ -290,3 +298,11 @@ a scan workaround. `explain()` works as on `mongod`, so the index tests' intent 
 **Consequence of decision 3**: the migration cannot run from an arbitrary workstation. It runs from
 a VNet-joined job (a Container Apps Job with VNet integration, an Azure VM jump box, or a temporary
 firewall rule for the operator's IP — the last only for a short, recorded window).
+
+**Consequence of decision 6**: deployment is an operator action, not a side effect of merging.
+That reverses what this feature was first specified to do, and deliberately: a merge is a code
+decision and a deploy is a production decision, the owner wants to choose when the second happens,
+and an automatic deploy made every merge irreversible in production. Safety is unchanged — CI is
+still the only required check on `main`, and the release preflight refuses a commit that is not on
+`main` or whose CI did not pass, so the manual trigger cannot become a way around the gate. The
+workflow keeps its OIDC identity, its slot swap and its smoke test.

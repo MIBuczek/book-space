@@ -58,10 +58,11 @@ Central**. These are inputs, not tasks.
 ## Phase 2 — Release workflow (User Story 1)
 
 **Purpose**: build → push → deploy to a slot → swap, with no stored secret. Independently
-testable: a merge deploys both apps.
+testable: a dispatched release deploys both apps.
 
-- [x] **T120** `.github/workflows/release.yml`: on `push: main`, build both images, push to ACR
-      tagged `:<sha>` and `:main`.
+- [x] **T120** `.github/workflows/release.yml`: build both images, push to ACR tagged `:<sha>` and
+      `:main`. Landed on `push: main`; since #290 the trigger is `workflow_dispatch` only, with a
+      preflight that refuses a commit off `main` or one whose CI is not green (decision 6).
 - [x] **T121** The OIDC login step (`azure/login` with `id-token: write`); **no** stored secret
       (FR-005, research R5).
 - [x] **T122** [P] Deploy to the **staging slot**, then **swap** into production (FR-015).

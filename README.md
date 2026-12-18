@@ -582,8 +582,17 @@ for the identity-only posture.
 
 ### Releases
 
-`.github/workflows/release.yml` deploys on a merge to `main`. It is **separate** from
-`ci.yml`, which stays the merge gate (FR-013): a red build never deploys.
+`.github/workflows/release.yml` deploys **when you tell it to**, never on a merge. It is
+**separate** from `ci.yml`, which stays the merge gate (FR-013): a red build cannot be merged, and
+a merge cannot deploy.
+
+```bash
+gh workflow run release.yml --ref main
+```
+
+Dispatch it from `main`, after the CI run for that commit is green. A `preflight` job refuses the
+release otherwise — a commit that is not on `main`, one with no CI run, one whose CI is still
+running, and one whose CI failed — so the manual trigger cannot become a way around the gate.
 
 1. Both images are built and pushed to Azure Container Registry, tagged with the commit SHA
    and `:main`. The SHA tag is the immutable deploy target; `:main` is a convenience.
