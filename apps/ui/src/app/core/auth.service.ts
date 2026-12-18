@@ -4,9 +4,15 @@ import { catchError, map, Observable, of, tap } from 'rxjs';
 import { IAuthenticatedUser } from '@models/user.model';
 import { SessionStore } from './session.store';
 
+/**
+ * The API's sign-in answer.
+ *
+ * `token` is present on the wire — a non-browser client has nowhere to keep a cookie — and
+ * deliberately not read here: the browser's credential is the `httpOnly` cookie the response set,
+ * and putting the token in this app's state would put it back within reach of a script (#254).
+ */
 interface ISignInResponse {
   user: IAuthenticatedUser;
-  token: string;
 }
 
 interface ISignInRequest {
@@ -18,8 +24,8 @@ interface ISignInRequest {
  * Sign-in, sign-out and session restoration against the API.
  *
  * The service owns the request shape and the session write; a component only
- * collects the credentials and reacts to the result. The token is stored in
- * `SessionStore`, never in component state, so a reload keeps the session.
+ * collects the credentials and reacts to the result. The credential is the cookie the
+ * response sets (#254), so nothing here stores a token: `SessionStore` holds the user.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -28,7 +34,7 @@ export class AuthService {
 
   signIn(request: ISignInRequest): Observable<IAuthenticatedUser> {
     return this.http.post<ISignInResponse>('/api/auth/sign-in', request).pipe(
-      tap((response) => this.session.set(response.token, response.user)),
+      tap((response) => this.session.set(response.user)),
       map((response) => response.user)
     );
   }
@@ -58,7 +64,7 @@ export class AuthService {
     }
 
     return this.me().pipe(
-      tap((user) => this.session.setUser(user)),
+      tap((user) => this.session.set(user)),
       catchError(() => {
         // The interceptor clears the session for a 401; clearing here too covers a
         // network failure, so a stale token cannot leave the app half signed in.
@@ -69,12 +75,15 @@ export class AuthService {
   }
 
   /**
-   * Sign-out is stateless on the server (`GET /auth/sign-out` destroys no
-   * session), so the local session is cleared regardless of the response. The
-   * request is still sent so a cookie-based caller is cleaned up too.
+   * Ends the session on the server and clears it here.
+   *
+   * `POST`, because it revokes: the server moves the account's session epoch forward, so every
+   * token issued before this call stops verifying, and clears the cookies (#254). The local state
+   * is cleared whatever the response says — a network failure must not leave a screen that looks
+   * signed in — and `errorInterceptor` does not need to see the rejection for that to hold.
    */
   signOut(): Observable<unknown> {
-    const done = this.http.get<{ message: string }>('/api/auth/sign-out');
+    const done = this.http.post<{ message: string }>('/api/auth/sign-out', {});
     return done.pipe(
       tap({ complete: () => this.session.clear(), error: () => this.session.clear() })
     );

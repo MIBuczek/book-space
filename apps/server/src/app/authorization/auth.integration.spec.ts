@@ -1,4 +1,5 @@
 import {getModelToken} from '@nestjs/mongoose';
+import {JwtService} from '@nestjs/jwt';
 import {createMongoTestContext, MongoTestContext} from '../../testing/mongo-test-context';
 
 /**
@@ -184,29 +185,199 @@ describe('the auth module over HTTP', () => {
 
   describe('sign-out', () => {
     it('acknowledges with 200', async () => {
-      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`);
+      await seedUser();
+      const {token} = await signIn();
+
+      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${token}`},
+      });
 
       expect(response.status).toBe(200);
     });
 
-    it('is stateless: the token still authenticates afterwards', async () => {
-      // Documented behaviour (contracts/authorization-matrix.md, T013): there is no
-      // server-side session to destroy, so the token remains valid until it expires.
-      // Asserting it pins the documented answer instead of leaving a reader to guess
-      // whether sign-out revokes anything.
+    it('refuses an unauthenticated sign-out, which has no session to end', async () => {
+      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`, {method: 'POST'});
+
+      expect(response.status).toBe(401);
+    });
+
+    it('revokes the token it was called with', async () => {
+      // This is the behaviour the endpoint did not have before #254: sign-out cleared a cookie
+      // the sign-in never set and destroyed nothing, so a captured token stayed valid for a day.
       await seedUser();
       const {token} = await signIn();
 
-      await fetch(`${ctx.baseUrl}/auth/sign-out`, {headers: {authorization: `Bearer ${token}`}});
+      await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${token}`},
+      });
 
-      expect((await getMe(token)).status).toBe(200);
+      expect((await getMe(token)).status).toBe(401);
     });
 
-    it('clears the jwt cookie', async () => {
-      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`);
-      const cookie = response.headers.get('set-cookie') ?? '';
+    it('revokes every session the account holds, not only the one that signed out', async () => {
+      // A second sign-in is a second token — the phone as well as the desktop. Both are minted
+      // under the same epoch, so moving it ends both. Documented rather than accidental: a
+      // per-device list is a session table, and this deployment has no use for one yet.
+      await seedUser();
+      const first = await signIn();
+      const second = await signIn();
 
-      expect(cookie).toContain('jwt=');
+      await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${first.token}`},
+      });
+
+      expect((await getMe(second.token)).status).toBe(401);
+    });
+
+    it('lets the same account sign in again afterwards', async () => {
+      // The epoch must move forward, not lock the account: a sign-out that left the user unable
+      // to return would be a worse defect than the one it fixes.
+      await seedUser();
+      const {token} = await signIn();
+      await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${token}`},
+      });
+
+      const fresh = await signIn();
+
+      expect((await getMe(fresh.token)).status).toBe(200);
+    });
+
+    it('clears both cookies on the path they were set on', async () => {
+      await seedUser();
+      const {token} = await signIn();
+
+      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${token}`},
+      });
+
+      const cookies = response.headers.getSetCookie();
+      const session = cookies.find((c) => c.startsWith('book-space.session=;')) ?? '';
+      const csrf = cookies.find((c) => c.startsWith('book-space.csrf=;')) ?? '';
+      // Each on its own path: Express matches a clear on name *and* path, and the CSRF cookie is
+      // scoped to the origin so a script on `/sign-in` can read it.
+      expect(session).toContain('Path=/api');
+      expect(csrf).toContain('Path=/');
+    });
+  });
+
+  describe('the session cookie', () => {
+    const cookiesOf = (response: Response): string[] =>
+      response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]);
+
+    it('sign-in sets an httpOnly session cookie and a readable CSRF cookie', async () => {
+      await seedUser();
+
+      const response = await postSignIn({email: EMAIL, password: PASSWORD});
+      const cookies = response.headers.getSetCookie();
+
+      const session = cookies.find((c) => c.startsWith('book-space.session=')) ?? '';
+      expect(session).toContain('HttpOnly');
+      expect(session).toContain('SameSite=Strict');
+      expect(session).toContain('Path=/api');
+      // Over plain http the cookie must not be marked Secure, or the browser drops it — which is
+      // how a developer's `localhost` session would silently never arrive.
+      expect(session).not.toContain('Secure');
+
+      const csrf = cookies.find((c) => c.startsWith('book-space.csrf=')) ?? '';
+      expect(csrf).not.toContain('HttpOnly');
+      // Scoped to the origin: `document.cookie` on `/sign-in` cannot see a `/api`-scoped cookie,
+      // so the interceptor could not echo it and every UI write would be a 403.
+      expect(csrf).toContain('Path=/');
+    });
+
+    it('authenticates a request that carries only the cookie', async () => {
+      await seedUser();
+      const cookie = cookiesOf(await postSignIn({email: EMAIL, password: PASSWORD})).join('; ');
+
+      const response = await fetch(`${ctx.baseUrl}/auth/me`, {headers: {cookie}});
+
+      expect(response.status).toBe(200);
+    });
+
+    it('refuses a state-changing request that carries the cookie without the CSRF header', async () => {
+      // The cross-site shape: the browser attaches the cookie because `SameSite` did not stop it,
+      // and the attacker's page cannot read the CSRF cookie to echo it.
+      await seedUser();
+      const cookie = cookiesOf(await postSignIn({email: EMAIL, password: PASSWORD})).join('; ');
+
+      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`, {method: 'POST', headers: {cookie}});
+
+      expect(response.status).toBe(403);
+    });
+
+    it('accepts a state-changing request that echoes the CSRF cookie', async () => {
+      await seedUser();
+      const cookies = cookiesOf(await postSignIn({email: EMAIL, password: PASSWORD}));
+      const csrf = cookies.find((c) => c.startsWith('book-space.csrf=')) ?? '';
+
+      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {cookie: cookies.join('; '), 'x-csrf-token': csrf.split('=')[1]},
+      });
+
+      expect(response.status).toBe(200);
+    });
+
+    it('leaves a bearer-authenticated write alone, which a cross-site page cannot produce', async () => {
+      await seedUser();
+      const {token} = await signIn();
+
+      const response = await fetch(`${ctx.baseUrl}/auth/sign-out`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${token}`},
+      });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  it('never exposes the session epoch as a user field', async () => {
+    // `tokenVersion` is server state, not something the client acts on: the serialiser is an
+    // allow-list, so it stays out of both the sign-in body and `/auth/me` (#254).
+    await seedUser();
+    const signInBody = await (await postSignIn({email: EMAIL, password: PASSWORD})).text();
+    const {token} = JSON.parse(signInBody) as {token: string};
+    const meBody = await (await getMe(token)).text();
+
+    expect(signInBody).not.toContain('tokenVersion');
+    expect(meBody).not.toContain('tokenVersion');
+  });
+
+  describe('token claims', () => {
+    // #254: a signature says who minted a token, not which service it is for. Two services sharing
+    // `JWT_SECRET` accepted each other's tokens until the token named its audience. The claims are
+    // signed with the app's own `JwtService`, so the only difference from a real token is the
+    // claim under test.
+    const signWith = (overrides: Record<string, unknown>) =>
+      ctx.app.get(JwtService).sign({email: EMAIL, _id: 'user-1', role: 'OFFICE'}, overrides);
+
+    it('refuses a token minted for another audience', async () => {
+      await seedUser();
+
+      const token = signWith({audience: 'some-other-service'});
+
+      expect((await getMe(token)).status).toBe(401);
+    });
+
+    it('refuses a token minted by another issuer', async () => {
+      await seedUser();
+
+      const token = signWith({issuer: 'some-other-service'});
+
+      expect((await getMe(token)).status).toBe(401);
+    });
+
+    it('accepts a token this API minted', async () => {
+      await seedUser();
+      const {token} = await signIn();
+
+      expect((await getMe(token)).status).toBe(200);
     });
   });
 

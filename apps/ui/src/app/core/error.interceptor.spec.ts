@@ -47,7 +47,7 @@ describe('errorInterceptor', () => {
 
   it('clears the session and redirects to sign-in on 401', () => {
     const session = TestBed.inject(SessionStore);
-    session.set('token-1', user);
+    session.set(user);
     const navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
 
     http.get('/api/bookings').subscribe({ error: () => undefined });

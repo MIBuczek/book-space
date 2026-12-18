@@ -20,6 +20,7 @@ import {MetricsModule} from './metrics/metrics.module';
 import {SecurityModule} from './security/security.module';
 import {TenantModule} from './tenant/tenant.module';
 import {HealthModule} from './health/health.module';
+import {JWT_AUDIENCE, JWT_ISSUER} from './strategy/jwt.constants';
 
 @Module({
   imports: [
@@ -31,7 +32,9 @@ import {HealthModule} from './health/health.module';
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET,
-      signOptions: {expiresIn: '1d'}
+      // `issuer`/`audience` are signed claims, so a token minted by another service sharing the
+      // secret is refused rather than accepted (#254). `JwtStrategy` verifies both.
+      signOptions: {expiresIn: '1d', issuer: JWT_ISSUER, audience: JWT_AUDIENCE}
     }),
     PassportModule.register({session: false}),
     // `validateEnv` throws when DB_URI is absent, and forRoot() runs before this

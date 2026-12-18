@@ -1,6 +1,7 @@
 import {HttpException} from '@nestjs/common';
 import {VerifiedCallback} from 'passport-jwt';
-import {JwtStrategy} from './jwt.strategy';
+import {JwtStrategy, fromSessionCookie} from './jwt.strategy';
+import {SESSION_COOKIE} from '@models/session.model';
 
 /**
  * `validate` is what turns a decoded token into `request.user`, which `RolesGuard`
@@ -67,5 +68,30 @@ describe('JwtStrategy construction', () => {
     delete process.env.JWT_SECRET;
 
     expect(() => new JwtStrategy({validateUser: jest.fn()} as never)).toThrow(/JWT_SECRET/);
+  });
+
+  // #254: the browser's credential is the session cookie; the bearer header remains for a
+  // non-browser client. Both are proved here, because a strategy that reads only one of them
+  // refuses every request from the other.
+  describe('credential extraction', () => {
+    it('reads the session cookie', () => {
+      const request = {headers: {cookie: `other=1; ${SESSION_COOKIE}=jwt-1`}};
+
+      expect(fromSessionCookie(request as never)).toBe('jwt-1');
+    });
+
+    it('answers null when the request carries no cookie at all', () => {
+      expect(fromSessionCookie({headers: {}} as never)).toBeNull();
+    });
+
+    it('is constructed with issuer and audience checks, so a sibling service\'s token is refused', () => {
+      // Read off the real options object: `passport-jwt` forwards these to
+      // `jsonwebtoken.verify`, and the integration spec proves the refusal end to end.
+      const constructed = new JwtStrategy({validateUser: jest.fn()} as never);
+      const options = (constructed as unknown as {_verifOpts: Record<string, unknown>})._verifOpts;
+
+      expect(options.issuer).toBe('book-space');
+      expect(options.audience).toBe('book-space-api');
+    });
   });
 });

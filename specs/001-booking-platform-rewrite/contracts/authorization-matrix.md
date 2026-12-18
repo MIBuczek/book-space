@@ -142,19 +142,28 @@ nothing else.
 
 | Concern | Decision |
 |---------|----------|
-| Transport | `Authorization: Bearer <jwt>` |
-| Claims | `email`, `_id`, `role`, `iat`, `exp` |
-| Expiry | 1 day (existing `signOptions`) |
-| Refresh | Not in scope for v1; the user signs in again |
-| Sign-out | Client discards the token; `GET /api/auth/sign-out` is retained but stateless |
+| Transport | `book-space.session` cookie (`HttpOnly`, `SameSite=Strict`, `Path=/api`, `Secure` over TLS); `Authorization: Bearer <jwt>` stays supported for non-browser clients |
+| Claims | `email`, `_id`, `role`, `tokenVersion`, `iss`, `aud`, `iat`, `exp` |
+| Expiry | 1 day (`signOptions`) |
+| Refresh | Not in scope: the cookie and the token expire together, and a revoked session signs in again |
+| Sign-out | `POST /api/auth/sign-out` — moves the account's session epoch forward, so every token issued before it is refused (#254) |
+| CSRF | `SameSite=Strict` plus a double-submit token: `book-space.csrf` echoed in `X-CSRF-Token` on state-changing requests |
+| Issuer / audience | `book-space` / `book-space-api`, signed and verified, so a sibling service sharing the secret is refused |
 | Failed auth | `401` with one generic message for every rejection; no user enumeration |
 | `/auth/me` | The authenticated user, resolved from the database on each request (T013) |
 | Auto-logout | Not required (removed in legacy issue #70) |
 
-**Sign-out is not revocation.** The endpoint clears the `jwt` cookie and returns
-`{message: 'Signed out'}`; it destroys no server-side state, so a token captured before
-sign-out stays valid until it expires. `auth.integration.spec.ts` asserts this, so the
-documented answer cannot drift from the behaviour.
+**Sign-out is revocation, and it is account-wide (#254).** `POST /api/auth/sign-out` increments the
+user's `tokenVersion` and clears both cookies. Every token carries the value it was minted under, so
+every token issued before the call stops verifying — the caller's own, and any other device's.
+`auth.integration.spec.ts` asserts both halves: the token it was called with is refused afterwards,
+and so is a second token from the same account. The endpoint is guarded, because revocation needs an
+identity to revoke; an unauthenticated caller gets `401` and has no session to end anyway.
+
+**The credential is a cookie, not storage (#254).** `SessionStore` keeps the user and never the
+token, so an XSS can act as the user while it runs but cannot lift a credential it can replay. The
+full reasoning, the rejected alternatives and the consequences (including "sign-out ends every
+session of the account") are in `../session-model.md`.
 
 **Sign-in answers identically to every rejection.** An unknown address, a wrong password and
 a deactivated account all return `401 Invalid e-mail or password` with the same body. The
@@ -173,6 +182,6 @@ administrator's change to an account would not appear until the token expired.
 calls `/auth/me` from an app initializer before the first route resolves, so a token the server
 no longer accepts is discarded at start-up rather than on the first click, and a role or
 role change is reflected in the navigation without a re-sign-in. `/auth/me` returns no
-token, so the restore replaces the stored user and keeps the token; a restore that cleared it
-would sign the caller out by refreshing them. The initializer completes rather than errors when
+token, so the restore replaces the stored user without touching the cookie; a restore that cleared
+the session would sign the caller out by refreshing them. The initializer completes rather than errors when
 the token is rejected, because a throwing initializer aborts bootstrap and blanks the page.

@@ -552,10 +552,40 @@ containing `test`.
   `city` and `buildings` come from the database, so an administrator's change to an account
   shows up on the next request instead of when the token expires. It is guarded with
   `AuthGuard('jwt')` and reads the user through `@CurrentUser()`.
-- **Sign-out is not revocation.** `GET /auth/sign-out` clears the cookie and returns
-  `{message: 'Signed out'}`; it destroys no server state, so a captured token stays valid
-  until it expires. The integration spec asserts the token still authenticates afterwards,
-  so the documented answer and the behaviour cannot drift.
+- **The credential is a cookie, and sign-out revokes (#254).** The browser's session is the
+  `book-space.session` cookie (`HttpOnly`, `SameSite=Strict`, `Path=/api`, `Secure` when the request
+  arrived over TLS); `SessionStore` holds the user and never a token. `POST /auth/sign-out`
+  increments the account's `tokenVersion`, so every token minted before it is refused — and it is
+  `POST` because a `GET` that logs a user out is a link an attacker can put in an `<img>`. The
+  decision record is `specs/001-booking-platform-rewrite/session-model.md`; the integration spec
+  asserts the revocation rather than the old "still valid" behaviour.
+- **`tokenVersion` is the only revocation a stateless token has, and it is account-wide.** It is in
+  the payload and on the user; `validateUser` compares them (`?? 0` on both sides, so a deploy
+  revokes nothing and the first sign-out invalidates the pre-upgrade tokens). `$inc`, not a
+  read-then-write. Signing out on a phone therefore also ends the desktop session — deliberate, and
+  documented, because a per-device list is a session table this deployment has no use for.
+- **A state-changing request that carries the session cookie needs `X-CSRF-Token`.** `CsrfGuard` is
+  the one global `APP_GUARD` in `SecurityModule`: the rule covers every write, so a per-route list
+  is a list somebody forgets to extend. It exempts a bearer caller and an anonymous one, because a
+  browser never attaches `Authorization` on its own and an anonymous request has no session to
+  forge. The token is a separate readable cookie, never a copy of the session token.
+- **`Secure` follows `request.secure`, never `NODE_ENV`.** webpack bakes `process.env.NODE_ENV` into
+  the bundle, so a `NODE_ENV` check would mark the cookie `Secure` in the e2e run that serves it
+  over http and the browser would silently drop it — the sign-in would look successful and every
+  later request would be anonymous. `request.secure` follows `X-Forwarded-Proto` and `trust proxy`.
+- **The session cookie is `Path=/api`, the CSRF cookie is `Path=/`, and the difference is
+  load-bearing.** `document.cookie` only returns the cookies whose path matches the *document's*
+  path, and the app's documents are at `/` and `/sign-in` — so a CSRF cookie scoped to `/api` is
+  invisible to the interceptor that has to echo it, and every write from the UI answers `403`. A
+  server-side spec cannot see this; the e2e journey can. A clear needs the path the cookie was set
+  with, which is why there are two clear builders.
+- **The cookie names live in `libs/models/session.model.ts`.** The server sets them and the UI reads
+  one of them; a name only one side spells correctly is a session that never arrives. `readCookie`
+  is there for the same reason — one parser, two callers, and a suffix match (`xbook-space.csrf`)
+  must not be read as the real cookie.
+- **`iss` and `aud` are signed constants, not settings.** `book-space` / `book-space-api`; the
+  strategy verifies both, so a token minted by a sibling service sharing `JWT_SECRET` is refused. A
+  per-environment value would make a staging token valid in production.
 - **`serializeUser` is what keeps the hash out of `/auth/me`, and it accepts `IActingUser`.**
   The `@CurrentUser()` parameter is typed `IActingUser` (id, e-mail, role), which is all an
   authorisation decision needs; the serialiser is called with it and drops `password` by

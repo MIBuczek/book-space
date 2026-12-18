@@ -17,7 +17,7 @@ describe('authGuard', () => {
   const run = () => TestBed.runInInjectionContext(() => authGuard({} as never, [] as never, {} as never));
 
   it('allows a signed-in caller through', () => {
-    TestBed.inject(SessionStore).set('token-1', user);
+    TestBed.inject(SessionStore).set(user);
     expect(run()).toBe(true);
   });
 

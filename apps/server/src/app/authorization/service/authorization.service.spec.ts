@@ -185,6 +185,34 @@ describe('AuthorizationService', () => {
     });
   });
 
+  describe('revokeSessions', () => {
+    // #254: sign-out has to destroy something. The tokens cannot be withdrawn — nothing stores
+    // them — so the account's epoch moves and `validateUser` refuses anything minted before it.
+    it('increments the stored session epoch', async () => {
+      userModel.updateOne.mockResolvedValue({modifiedCount: 1});
+
+      await service.revokeSessions('user-1');
+
+      // `$inc`, not a read-then-write: two concurrent sign-outs must not both write the same
+      // next value, which would leave the first caller's token matching.
+      expect(userModel.updateOne).toHaveBeenCalledWith({_id: 'user-1'}, {$inc: {tokenVersion: 1}});
+    });
+
+    it('logs the revocation without the token', async () => {
+      userModel.updateOne.mockResolvedValue({modifiedCount: 1});
+
+      await service.revokeSessions('user-1');
+
+      expect(logger.log).toHaveBeenCalledWith('auth.session.revoked', {userId: 'user-1'});
+    });
+
+    it('surfaces a driver failure rather than reporting a revocation that did not happen', async () => {
+      userModel.updateOne.mockRejectedValue(new Error('connection lost'));
+
+      await expect(service.revokeSessions('user-1')).rejects.toBeInstanceOf(HttpException);
+    });
+  });
+
   describe('validateUser', () => {
     const payload = {_id: 'user-1', email: 'ada@example.com', role: 'ADMIN' as const};
 
@@ -225,6 +253,39 @@ describe('AuthorizationService', () => {
         reason: 'inactive_user',
         userId: payload._id,
       });
+    });
+
+    // #254: the token carries the session epoch it was minted under, and a mismatch means the
+    // token was issued before a sign-out. This is the only server-side revocation a stateless
+    // token has, so both directions are pinned.
+    it('rejects a token minted before the session epoch moved', async () => {
+      userModel.findOne.mockResolvedValue({...storedUser(), tokenVersion: 2});
+
+      await expect(service.validateUser({...payload, tokenVersion: 1})).rejects.toMatchObject({
+        status: HttpStatus.UNAUTHORIZED,
+      });
+      expect(logger.warn).toHaveBeenCalledWith('auth.token.rejected', {
+        reason: 'revoked',
+        userId: payload._id,
+      });
+    });
+
+    it('accepts a token whose epoch matches the stored one', async () => {
+      const user = {...storedUser(), tokenVersion: 2};
+      userModel.findOne.mockResolvedValue(user);
+
+      await expect(service.validateUser({...payload, tokenVersion: 2})).resolves.toBe(user);
+    });
+
+    it('reads a missing epoch as 0 on both sides, so a deploy revokes nothing', async () => {
+      // A token minted before the field existed carries none, and a document written before it
+      // has none. Treating absent as 0 keeps both working; the first sign-out moves the stored
+      // value to 1 and invalidates them.
+      const legacy: Record<string, unknown> = {...storedUser()};
+      delete legacy.tokenVersion;
+      userModel.findOne.mockResolvedValue(legacy);
+
+      await expect(service.validateUser(payload)).resolves.toEqual(legacy);
     });
 
     it('accepts a legacy account with no active field', async () => {

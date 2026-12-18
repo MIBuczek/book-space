@@ -172,7 +172,7 @@ describe('PublicCalendarComponent', () => {
   });
 
   it('labels a staff event with the tenant name', async () => {
-    TestBed.inject(SessionStore).set('token', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
     const fixture = await render();
     bookingsRequest().flush(page([booking()]));
     await settle(fixture);
@@ -271,7 +271,7 @@ describe('PublicCalendarComponent', () => {
   });
 
   it('hides the public notice from staff', async () => {
-    TestBed.inject(SessionStore).set('token', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
     const fixture = await render();
     bookingsRequest().flush(page([]));
     await settle(fixture);
@@ -281,7 +281,7 @@ describe('PublicCalendarComponent', () => {
   });
 
   it('shows the booking details, including client fields, when a staff member selects an event', async () => {
-    TestBed.inject(SessionStore).set('token', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
     const fixture = await render();
     bookingsRequest().flush(page([booking()]));
     await settle(fixture);

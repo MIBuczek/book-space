@@ -132,26 +132,38 @@ paths:
               $ref: '#/components/schemas/LoginUserDto'
       responses:
         '200':
-          description: Authenticated
+          description: >
+            Authenticated. Sets `book-space.session` (HttpOnly, SameSite=Strict, Path=/api, Secure
+            over TLS) and `book-space.csrf` (readable, Path=/ so a script on any page can read it;
+            echo it in `X-CSRF-Token` on state-changing requests). The body still carries a token
+            for a non-browser client; the UI ignores it.
+          headers:
+            Set-Cookie:
+              description: The session and CSRF cookies (#254)
+              schema: {type: string}
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   user: {$ref: '#/components/schemas/User'}
-                  token: {type: string}
+                  token:
+                    type: string
+                    description: For a non-browser client; the browser's credential is the cookie.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
 
   /auth/sign-out:
-    get:
+    post:
       tags: [auth]
-      summary: Sign out (stateless; retained for compatibility)
+      summary: End the session (revokes every token the account holds)
       description: >
-        Clears the `jwt` cookie. It is not revocation: no server-side state is destroyed,
-        so a token captured before sign-out remains valid until it expires.
+        Increments the account's `tokenVersion`, so every token issued before this call is refused
+        — the caller's own and any other device's — and clears both cookies. Guarded: an
+        unauthenticated caller has no session to end and gets `401`. `POST` rather than `GET`
+        because it changes state (#254).
       responses:
         '200':
           description: Acknowledged
@@ -969,6 +981,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: >
+        For a non-browser client. The browser's credential is the `book-space.session` cookie,
+        which `JwtStrategy` reads first (#254).
 
   parameters:
     Id:

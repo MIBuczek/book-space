@@ -144,6 +144,23 @@ export class BookingRowComponent {
 `input.required<T>()` where the value must be supplied. `input(default)` otherwise. Read via
 `this.booking()`.
 
+## The session holds the user, never the credential (#254)
+
+`SessionStore` keeps `IAuthenticatedUser` and nothing else. The token is not in the store, not in
+`localStorage` and not in component state: the credential is an `HttpOnly` cookie the browser
+attaches on its own, so no script — this app's included — can read it.
+
+- **`authInterceptor` sets `X-CSRF-Token` on state-changing API requests**, read from the readable
+  `book-space.csrf` cookie. It sets no `Authorization` header; there is no token to attach.
+- **What `localStorage` holds is not a credential.** The user, role and capability flags are cached
+  so the navigation paints correctly before `/auth/me` answers. The server re-resolves all of them
+  per request, so a tampered cache changes a screen and nothing else.
+- **`isAuthenticated()` is belief, not proof.** It means "a user is cached"; the cookie may have
+  expired, and the first `401` clears it through `errorInterceptor`. `restore()` is what makes the
+  belief evidence at start-up — which is why it still runs even though there is no token to check.
+- **Sign-out is a `POST`.** It revokes server-side (the account's session epoch moves), so it is not
+  a navigation; `AuthService.signOut()` clears the local state whatever the response says.
+
 ## Templates
 
 Use built-in control flow. `*ngIf`/`*ngFor`/`*ngSwitch` and `CommonModule` do not appear in

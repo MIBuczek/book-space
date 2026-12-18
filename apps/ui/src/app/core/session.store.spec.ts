@@ -14,17 +14,15 @@ describe('SessionStore', () => {
 
   it('starts empty when storage holds nothing', () => {
     const store = TestBed.inject(SessionStore);
-    expect(store.token()).toBeNull();
     expect(store.user()).toBeNull();
     expect(store.isAuthenticated()).toBe(false);
     expect(store.role()).toBeNull();
   });
 
-  it('exposes the token, user, role and authenticated flag after set', () => {
+  it('exposes the user, role and authenticated flag after set', () => {
     const store = TestBed.inject(SessionStore);
-    store.set('token-1', user);
+    store.set(user);
 
-    expect(store.token()).toBe('token-1');
     expect(store.user()).toEqual(user);
     expect(store.role()).toBe('ADMIN');
     expect(store.isAuthenticated()).toBe(true);
@@ -32,7 +30,7 @@ describe('SessionStore', () => {
 
   it('exposes the capabilities the API resolved', () => {
     const store = TestBed.inject(SessionStore);
-    store.set('token-1', user);
+    store.set(user);
 
     expect(store.capabilities()).toEqual(user.capabilities);
   });
@@ -41,79 +39,101 @@ describe('SessionStore', () => {
     expect(TestBed.inject(SessionStore).capabilities()).toBeNull();
   });
 
-  it('replaces the user with setUser without touching the token', () => {
-    const store = TestBed.inject(SessionStore);
-    store.set('token-1', user);
-    const promoted = {...user, role: 'OFFICE' as const};
+  // #254: the credential is an httpOnly cookie, so nothing here may be replayable. A token in
+  // storage is exactly what an XSS was able to lift before this change.
+  it('stores no token in localStorage', () => {
+    TestBed.inject(SessionStore).set(user);
 
-    store.setUser(promoted);
-
-    expect(store.user()).toEqual(promoted);
-    // A restore that cleared the token would sign the caller out by refreshing them.
-    expect(store.token()).toBe('token-1');
-    expect(store.isAuthenticated()).toBe(true);
-  });
-
-  it('persists the user set by setUser so a reload keeps the refreshed capabilities', () => {
-    const store = TestBed.inject(SessionStore);
-    store.set('token-1', user);
-    store.setUser({...user, role: 'OFFICE'});
-
-    const restored = new SessionStore();
-
-    expect(restored.role()).toBe('OFFICE');
+    const keys = Object.keys(localStorage);
+    expect(keys).toEqual(['book-space.user']);
+    expect(keys.some((key) => key.includes('token'))).toBe(false);
   });
 
   it('persists the session so a reload restores it', () => {
-    TestBed.inject(SessionStore).set('token-1', user);
+    TestBed.inject(SessionStore).set(user);
 
     // A fresh instance is what a reload builds; it must read storage, not
     // share the previous instance's signals.
     const restored = new SessionStore();
-    expect(restored.token()).toBe('token-1');
     expect(restored.user()).toEqual(user);
+    expect(restored.isAuthenticated()).toBe(true);
   });
 
-  it('clears both the signals and storage', () => {
+  it('refreshes the user without ending the session', () => {
     const store = TestBed.inject(SessionStore);
-    store.set('token-1', user);
+    store.set(user);
+    const promoted = {...user, role: 'OFFICE' as const};
+
+    store.set(promoted);
+
+    expect(store.user()).toEqual(promoted);
+    // A restore that cleared the session would sign the caller out by refreshing them.
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('clears both the signal and storage', () => {
+    const store = TestBed.inject(SessionStore);
+    store.set(user);
     store.clear();
 
-    expect(store.token()).toBeNull();
     expect(store.user()).toBeNull();
-    expect(localStorage.getItem('book-space.token')).toBeNull();
+    expect(store.isAuthenticated()).toBe(false);
     expect(localStorage.getItem('book-space.user')).toBeNull();
   });
 
   it('treats a corrupt stored user as no session rather than throwing', () => {
-    localStorage.setItem('book-space.token', 'token-1');
     localStorage.setItem('book-space.user', '{not json');
 
     const store = TestBed.inject(SessionStore);
     expect(store.user()).toBeNull();
-    // The token survives, so `isAuthenticated` stays true; the corrupt half is
-    // dropped rather than taking the shell down.
-    expect(store.token()).toBe('token-1');
+    expect(store.isAuthenticated()).toBe(false);
   });
 
-  it('survives storage being unavailable', () => {
-    const getItem = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('storage disabled');
-    });
-    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('storage disabled');
-    });
-    const removeItem = jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
-      throw new Error('storage disabled');
+  describe('when storage is unavailable', () => {
+    // A sandboxed iframe or a browser with storage disabled throws on access. Each of the three
+    // paths is exercised on its own: they fail independently, and a store that only survives one
+    // of them still takes the shell down on the other two (#254, AC 5).
+    let getItem: jest.SpyInstance;
+    let setItem: jest.SpyInstance;
+    let removeItem: jest.SpyInstance;
+
+    beforeEach(() => {
+      getItem = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('storage disabled');
+      });
+      setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('storage disabled');
+      });
+      removeItem = jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+        throw new Error('storage disabled');
+      });
     });
 
-    const store = TestBed.inject(SessionStore);
-    expect(store.token()).toBeNull();
-    expect(() => store.set('t', user)).not.toThrow();
-    expect(() => store.clear()).not.toThrow();
+    afterEach(() => {
+      getItem.mockRestore();
+      setItem.mockRestore();
+      removeItem.mockRestore();
+    });
 
-    getItem.mockRestore();
-    setItem.mockRestore();
-    removeItem.mockRestore();
+    it('starts with no session rather than throwing on read', () => {
+      expect(TestBed.inject(SessionStore).isAuthenticated()).toBe(false);
+    });
+
+    it('keeps the session in memory when it cannot persist it', () => {
+      const store = TestBed.inject(SessionStore);
+
+      expect(() => store.set(user)).not.toThrow();
+      // The signal is the source of truth for the running tab; persistence is best-effort.
+      expect(store.isAuthenticated()).toBe(true);
+      expect(store.user()).toEqual(user);
+    });
+
+    it('clears the in-memory session when it cannot clear storage', () => {
+      const store = TestBed.inject(SessionStore);
+      store.set(user);
+
+      expect(() => store.clear()).not.toThrow();
+      expect(store.isAuthenticated()).toBe(false);
+    });
   });
 });

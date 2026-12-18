@@ -27,10 +27,15 @@ a behavioural reference, not a source to port line by line.
 
 ## R2 — Authentication
 
-**Decision**: e-mail + password, `bcrypt` hash comparison, JWT bearer token signed with a
-server-side secret, 1-day expiry, sent in the `Authorization` header. Keep the existing
-`POST /api/auth/sign-in` and `GET /api/auth/sign-out` shape, but make sign-out stateless and
-client-driven rather than relying on a cookie that the API never issues on sign-in.
+**Decision**: e-mail + password, `bcrypt` hash comparison, JWT signed with a server-side secret,
+1-day expiry, sent in the `Authorization` header. Keep the existing `POST /api/auth/sign-in` and
+`GET /api/auth/sign-out` shape, but make sign-out stateless and client-driven rather than relying on
+a cookie that the API never issues on sign-in.
+
+> **Superseded by #254** (`session-model.md`). The token now travels in an `HttpOnly` cookie and
+> `POST /auth/sign-out` revokes it by moving the account's `tokenVersion`; the bearer header remains
+> only for non-browser clients. The reasoning for reversing "stateless, client-driven" is in the
+> decision record.
 
 **Context**: `AuthorizationService.signIn` compares with `bcrypt.compare`, updates `lastLogin`
 and returns the user; the controller signs `{email, _id}`. The `signOut` endpoint clears a

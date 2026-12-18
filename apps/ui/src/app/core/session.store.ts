@@ -1,58 +1,54 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { IAuthenticatedUser, IUserCapabilities, TUserRole } from '@models/user.model';
 
-const TOKEN_KEY = 'book-space.token';
 const USER_KEY = 'book-space.user';
 
 /**
- * Holds the signed-in session: the bearer token and the user it belongs to.
+ * Holds the signed-in user, and nothing that could be replayed as a credential (#254).
  *
- * A signal store rather than an RxJS subject because every consumer is a
- * template or a guard, both of which read the current value synchronously.
- * Persistence is what lets a reload keep the session; it is deliberately
- * `localStorage` so a closed tab is still signed in, matching the legacy app.
+ * The credential is an `httpOnly` cookie the browser attaches on its own, so there is no token
+ * here to read: a script that gets a foothold on the page can act as the signed-in user while it
+ * runs — no design prevents that — but it cannot lift a credential out of this store,
+ * `localStorage` or the DOM and use it somewhere else.
  *
- * The user is the API's `IAuthenticatedUser`, which carries the capabilities the
- * server resolved. Persisting them means the navigation renders correctly on the first
- * paint after a reload; `AuthService.restore()` refreshes them from `/auth/me` as soon as
- * the app starts, so a role change is picked up without a re-sign-in.
+ * What is persisted is the user: role, city, buildings and the capability flags. That is what
+ * lets the navigation render correctly on the first paint after a reload, before `/auth/me`
+ * answers. It is not a credential either — the server re-resolves every one of those values from
+ * the database on every request, so a tampered cache changes what this screen shows and nothing
+ * the API will let the caller do.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionStore {
-  private readonly tokenSignal = signal<string | null>(readStorage(TOKEN_KEY));
   private readonly userSignal = signal<IAuthenticatedUser | null>(readJson<IAuthenticatedUser>(USER_KEY));
 
-  readonly token = this.tokenSignal.asReadonly();
   readonly user = this.userSignal.asReadonly();
-  readonly isAuthenticated = computed(() => this.tokenSignal() !== null);
+  /**
+   * Whether the client believes it has a session.
+   *
+   * Belief, not proof: the cookie may have expired, and the first request answers `401`, which
+   * `errorInterceptor` turns into a cleared session and a redirect. `AuthService.restore()` is
+   * what turns the belief into evidence at start-up.
+   */
+  readonly isAuthenticated = computed(() => this.userSignal() !== null);
   readonly role = computed<TUserRole | null>(() => this.userSignal()?.role ?? null);
   readonly capabilities = computed<IUserCapabilities | null>(
     () => this.userSignal()?.capabilities ?? null
   );
 
-  set(token: string, user: IAuthenticatedUser): void {
-    this.tokenSignal.set(token);
-    this.userSignal.set(user);
-    writeStorage(TOKEN_KEY, token);
-    writeStorage(USER_KEY, JSON.stringify(user));
-  }
-
   /**
-   * Replaces the stored user with a freshly resolved one, keeping the token.
+   * Records the user the API answered with.
    *
-   * `/auth/me` returns no token — the client already holds it — so restoring the session
-   * after a reload has to update the user without touching the token, or the caller would
-   * be signed out by the very request that refreshed them.
+   * Called from sign-in and from `restore()`, which are the same write now that the credential is
+   * not part of the session state: `/auth/me` refreshes the user without touching the cookie, so a
+   * restore cannot sign the caller out by succeeding.
    */
-  setUser(user: IAuthenticatedUser): void {
+  set(user: IAuthenticatedUser): void {
     this.userSignal.set(user);
     writeStorage(USER_KEY, JSON.stringify(user));
   }
 
   clear(): void {
-    this.tokenSignal.set(null);
     this.userSignal.set(null);
-    removeStorage(TOKEN_KEY);
     removeStorage(USER_KEY);
   }
 }

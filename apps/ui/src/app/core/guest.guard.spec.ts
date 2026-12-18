@@ -19,7 +19,7 @@ describe('guestGuard', () => {
   });
 
   it('sends a signed-in caller to the admin area', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
 
     const result = run();
 
@@ -28,7 +28,7 @@ describe('guestGuard', () => {
   });
 
   it('serialises the redirect through the real router', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const router = TestBed.inject(Router);
     expect(router.serializeUrl(run() as UrlTree)).toBe('/admin');
   });

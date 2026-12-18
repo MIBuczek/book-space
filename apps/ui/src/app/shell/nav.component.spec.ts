@@ -92,7 +92,7 @@ describe('NavComponent', () => {
   });
 
   it('offers the admin link and the user e-mail to an administrator', () => {
-    TestBed.inject(SessionStore).set('token-1', adminUser());
+    TestBed.inject(SessionStore).set(adminUser());
     const fixture = render();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -104,7 +104,7 @@ describe('NavComponent', () => {
   it('offers the admin link to a signed-in employee', () => {
     // The admin area is staff, not administrator-only: an employee uses the Calendar and
     // Bookings tabs. Hiding the link from them would lock them out of their own workspace.
-    TestBed.inject(SessionStore).set('token-1', employeeUser());
+    TestBed.inject(SessionStore).set(employeeUser());
     const fixture = render();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -129,7 +129,7 @@ describe('NavComponent', () => {
 
   it('clears the session when sign-out is pressed', () => {
     const session = TestBed.inject(SessionStore);
-    session.set('token-1', adminUser());
+    session.set(adminUser());
     const fixture = render();
 
     const signOut = Array.from(

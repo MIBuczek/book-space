@@ -60,6 +60,18 @@ export class User {
   @Prop({type: Boolean, default: true})
   active!: boolean;
 
+  /**
+   * The session epoch (#254). Every token carries the value it was minted under, and
+   * `validateUser` refuses a token whose value no longer matches — so incrementing this field
+   * revokes every session the account holds, which is what `POST /auth/sign-out` does.
+   *
+   * `default: 0` for a new document; a document written before the field existed reads
+   * `undefined`, which `validateUser` treats as `0` on both sides. That is deliberate: a deploy
+   * must not sign every user out, and the first revocation still invalidates those old tokens.
+   */
+  @Prop({type: Number, default: 0})
+  tokenVersion?: number;
+
   @Prop({
     type: Date,
     immutable: true,
