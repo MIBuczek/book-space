@@ -55,8 +55,8 @@ endpoints, frontend on a custom domain.
 because the tier is vCore, there is **no** `$regex` scan penalty (research R4).
 
 **Constraints**: no secret in the client bundle (`SC-007`); no long-lived Azure credential in the
-repository; the backend and the database must not be publicly reachable; `main` deployable with
-zero manual steps; rollback by a slot swap or a previous tag.
+repository; the backend and the database must not be publicly reachable; a release **dispatched
+by hand** from a CI-green commit on `main` (decision 6); rollback by a slot swap or a previous tag.
 
 **Scale/Scope**: the municipality's data — four collections, tens of thousands of documents at
 most. Small enough that sharding is unnecessary and the smallest DocumentDB tier suffices.
@@ -232,12 +232,16 @@ The API's own auth is untouched (FR-011): the private path is a second wall, not
 **Cost/plan note**: a private endpoint requires **Basic or higher**, and slots require
 **Standard or higher**; decision 4 is a **Standard+** plan (PremiumV3 recommended for production).
 
-### D5 — Images are tagged by SHA; deploy uses a slot; `ci.yml` is separate (FR-013/015)
+### D5 — Images are tagged by SHA; deploy uses a slot; the release is manual (FR-013/015)
 
-`release.yml` runs on `push: main` only. It builds both images, pushes
-`book-space-{server,ui}:<sha>` (and `:main`), deploys to a **staging slot**, smoke-tests the slot,
-then **swaps** it into production. Rollback is a swap back (SC-006). The existing `ci.yml` is
-untouched, so the merge gate and the release are independent and a red build cannot deploy.
+`release.yml` is dispatched by hand (`workflow_dispatch`), never by a merge. A **preflight** job
+refuses a commit that is not an ancestor of `main` or whose own `ci.yml` run on `main` did not
+conclude `success`, so a manual trigger cannot become a way around the gate. It then builds both
+images, pushes `book-space-{server,ui}:<sha>` (and `:main`), deploys to a **staging slot**,
+smoke-tests the slot, then **swaps** it into production. Rollback is a swap back (SC-006). The
+existing `ci.yml` is untouched and remains the only required check, so a merge cannot deploy and a
+red build cannot be merged. The trigger moved from `push` to `workflow_dispatch` by decision 6
+(`spec.md`).
 
 > Slot note: a slot is a separate app with its **own** private endpoint (they cannot be shared),
 > so the plan either provisions a slot private endpoint or runs the production slot without a

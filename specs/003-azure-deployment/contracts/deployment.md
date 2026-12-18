@@ -81,9 +81,12 @@ bundle is not tied to a host name (FR-010).
 
 ## 6. Release contract
 
-- `ci.yml` (lint, unit tests, build, secret scan) is the **merge gate**, unchanged.
-- `release.yml` runs on `push: main` only. It builds → pushes to ACR → deploys to the **staging
-  slot** → smoke-tests → **swaps** into production (FR-015).
+- `ci.yml` (lint, unit tests, build, secret scan) is the **merge gate**, unchanged, and the only
+  required check on `main`.
+- `release.yml` is dispatched **by hand** (`gh workflow run release.yml --ref main`); a merge does
+  not trigger it. A preflight refuses a commit that is not an ancestor of `main`, or one whose own
+  `ci.yml` run on `main` did not conclude `success` (FR-005). It builds → pushes to ACR → deploys
+  to the **staging slot** → smoke-tests → **swaps** into production (FR-015).
 - Azure authentication is **OIDC** (federated identity); **no Azure secret is stored** (FR-005,
   research R5).
 - **Rollback** = swap the slot back, or re-deploy a previous SHA tag (SC-006).

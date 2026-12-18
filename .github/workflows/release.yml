@@ -1,15 +1,24 @@
 name: Release
 
-# Build, push and deploy on a merge to `main` (003, FR-005/FR-013/FR-014/FR-015, plan § D5).
+# Build, push and deploy — **by hand only** (003, FR-005/FR-013/FR-014/FR-015, plan § D5).
 #
-# This workflow is deliberately **separate** from `ci.yml`. `ci.yml` is the merge gate: it runs
-# on every pull request and its `CI` check is what branch protection requires. Deployment runs
-# only here, only on `main`, so a red build can never deploy (FR-013).
+# There is deliberately no `push` trigger. `ci.yml` is the merge gate: it runs on every pull
+# request and its `CI` check is what branch protection requires, so a red build cannot be merged.
+# This workflow is the deployment, and a merge is not a deployment decision — the owner dispatches
+# it when there is something to ship:
+#
+#   gh workflow run release.yml --ref main
+#
+# The manual trigger must not become a way *around* the gate, so `preflight` refuses to deploy a
+# commit that is not an ancestor of `main` (a dispatch can be started from any branch) or whose own
+# `ci.yml` run on `main` did not conclude `success` (the ruleset's `bypass_mode: always` lets an
+# administrator push to `main` without the required check, so "it is on main" proves nothing).
 #
 # Authentication is **OIDC** (FR-005): `azure/login` exchanges the job's GitHub OIDC token for a
 # short-lived Azure token against the federated credential `infra/bicep/modules/identity.bicep`
 # creates. There is no Azure client secret in this repository — `id-token: write` below is the
-# only permission the exchange needs.
+# only permission the exchange needs. A dispatch from `main` presents the same `ref:refs/heads/main`
+# subject a push did, so the federated credentials are unchanged.
 #
 # The release is all-or-nothing and reversible (FR-014/FR-015): both images are built and pushed
 # *before* either app is touched, the new revision is deployed to the **staging slot**, the slot
@@ -17,14 +26,13 @@ name: Release
 # the running revision untouched; a swap is itself the rollback (swap back, or re-deploy the
 # previous SHA tag — SC-006).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
-# One release at a time. Unlike CI, this is **not** cancelled in flight: a half-finished deploy
-# is worse than a queued one, so a second merge waits rather than interrupting the first.
+# One release at a time, whatever ref it was dispatched from: both deploys touch the same two App
+# Services. Unlike CI this is **not** cancelled in flight — a half-finished deploy is worse than a
+# queued one, so a second dispatch waits rather than interrupting the first.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 env:
@@ -37,10 +45,72 @@ permissions:
   contents: read
 
 jobs:
+  # Cheap, and first: everything below it costs a build or an Azure call, and this is the job that
+  # makes "manual" safe rather than merely convenient.
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Job-level permissions replace the workflow-level ones, so `actions: read` (to read the CI run
+    # for this commit) has to be declared here; `id-token` is not needed by this job.
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          # `origin/main` has to exist locally for the ancestry test below.
+          fetch-depth: 0
+
+      - name: Refuse a commit that is not on main
+        run: |
+          set -euo pipefail
+          # An explicit refspec, so `origin/main` exists whatever fetch refspec the checkout left
+          # behind. `merge-base --is-ancestor` needs real history, which `fetch-depth: 0` provides.
+          git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main. Dispatch this workflow from main."
+            exit 1
+          fi
+          echo "$GITHUB_SHA is on main."
+
+      # `ci.yml` runs on `push` to `main` as well as on a pull request, so the commit a squash merge
+      # produced has a run of its own. A pull request's run has a different `head_sha`, so it cannot
+      # be mistaken for this one.
+      - name: Refuse a commit whose CI is not green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&per_page=1")
+          status=$(jq -r '.workflow_runs[0].status // "missing"' <<<"$runs")
+          conclusion=$(jq -r '.workflow_runs[0].conclusion // "none"' <<<"$runs")
+
+          case "$status" in
+            completed) ;;
+            missing)
+              echo "::error::No ci.yml run exists for $GITHUB_SHA. A release deploys a commit CI has judged, so merge through a pull request."
+              exit 1
+              ;;
+            *)
+              echo "::error::CI is still $status for $GITHUB_SHA. Dispatch the release once it is green."
+              exit 1
+              ;;
+          esac
+
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI concluded $conclusion for $GITHUB_SHA. A release deploys only a green commit."
+            exit 1
+          fi
+          echo "CI is green for $GITHUB_SHA."
+
   build-and-push:
     name: Build and push images
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    needs: [preflight]
     outputs:
       # The tag every later job deploys. The commit SHA is the immutable deploy target
       # (contracts/deployment.md § 2); `:main` is pushed alongside as a convenience only.
@@ -235,20 +305,21 @@ jobs:
               --target-slot production || true
           done
 
-  # Single required check for the release, mirroring `ci.yml`'s gate. It fails unless every job
-  # succeeded, so a green release means both images shipped and the swap happened.
+  # Single summary check for the release, mirroring `ci.yml`'s gate. It fails unless every job
+  # succeeded, so a green release means the preflight passed, both images shipped and the swap
+  # happened. Not a branch-protection check: `main` requires `CI` only (FR-013).
   gate:
     name: Release
     runs-on: ubuntu-latest
     if: always()
-    needs: [build-and-push, deploy]
+    needs: [preflight, build-and-push, deploy]
     steps:
       - name: Check every job succeeded
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
         run: |
           echo "results: $RESULTS"
-          if [ "$RESULTS" != "success,success" ]; then
+          if [ "$RESULTS" != "success,success,success" ]; then
             echo "::error::The release did not complete."
             exit 1
           fi
