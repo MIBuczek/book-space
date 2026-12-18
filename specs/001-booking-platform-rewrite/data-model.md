@@ -188,6 +188,32 @@ tool (T041) and the UI form (T035) still carry it; nothing that decides a confli
   created in the same millisecond could swap between pages and a record could be skipped or
   repeated. `_id` trailing it is what makes the list's sort a stable cursor.
 
+**Searching the tenant name** (FR-021, #258). The list's `search` is a case-insensitive
+*substring* match on `personName`, built as `{$regex: escapeRegExp(term), $options: 'i'}`. MongoDB
+cannot bound an index scan with an unanchored case-insensitive regex, so **there is deliberately no
+index on `personName`**. Each alternative that would be index-served was rejected for changing the
+requirement:
+
+- **A prefix anchor (`^term`)** can use an index and stops matching a term in the middle of a name:
+  `owal` would no longer find "Kowalski". FR-021 says substring.
+- **A text index (`$text`)** matches whole words with stemming, so a partial name finds nothing.
+  It also forces a `$text`-led plan, which the other filters and the recency sort have to fit
+  around. FR-021 says substring.
+- **A `personName` index on its own** is not used for this filter at all. Measured in
+  `performance.integration.spec.ts`: with `{personName: 1}` present the planner still drives from
+  `{createdAt: -1, _id: -1}`, so the index would be write cost and nothing else.
+
+What bounds the search is the **period**, which every list request carries — the public calendar
+must name one, staff default to the current academic year, and `all=true` is administrator-only.
+The regex is a residual filter over the rows the recency index returns, so the read is bounded by
+the period rather than by the collection. Measured over a seeded year (1 200 in-year rows, 300
+out-of-year, a term matching 60): 1 000 rows examined, none of the 300 out-of-year rows, 11 ms over
+HTTP. A term that matches nothing examines the whole period — that is the cost of the decision, at
+a few thousand rows a year.
+
+If the data ever outgrows that, the change is not an index: it is Atlas Search (not available on
+this tier) or a denormalised n-gram field, and either is a new task.
+
 **Changes needed**:
 - Add the fields marked **[new]**.
 - Add the indexes above; the current schema has none.
