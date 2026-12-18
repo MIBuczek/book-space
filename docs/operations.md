@@ -270,6 +270,96 @@ is built and Azure is not called — so a premature dispatch is a red run rather
 The smoke test failing before the swap means no rollback is needed: production was never
 touched.
 
+### Provision, park and tear down
+
+The deployment is **one resource group**, so it can be torn down completely when it is not needed
+and stood back up when it is. That is a supported state, not a broken one: the release is
+dispatched by hand, so a parked deployment produces no red runs and no spend.
+
+#### What the release needs
+
+Eight **repository-level** variables. They are identifiers, not credentials (FR-005), so they live
+in `vars` and are visible in the workflow log. Set them with `gh variable set`:
+
+| Variable | Where it comes from |
+| --- | --- |
+| `AZURE_CLIENT_ID` | the `githubIdentity` output `githubIdentityClientId` — the identity's **clientId**, never its `principalId` or resource id |
+| `AZURE_TENANT_ID` | the `tenantId` output |
+| `AZURE_SUBSCRIPTION_ID` | `az account show --query id -o tsv` |
+| `RESOURCE_GROUP` | the group you deployed into |
+| `ACR_NAME` | the `acrName` output |
+| `ACR_LOGIN_SERVER` | the `acrLoginServer` output |
+| `API_APP_NAME` | the `apiAppName` output |
+| `UI_APP_NAME` | the `uiAppName` output |
+
+`CUSTOM_DOMAIN` is optional; without it the smoke test uses the UI app's default host name.
+
+They must be **repository** variables, not environment variables. The preflight job runs without
+an `environment:`, so an environment-scoped copy reads as unset there and refuses a deployment that
+is in fact provisioned.
+
+#### Provision
+
+```bash
+export DOCUMENTDB_ADMIN_LOGIN=bookspaceadmin
+export DOCUMENTDB_ADMIN_PASSWORD='…'
+export GITHUB_OWNER=<owner> GITHUB_REPO=<repo>
+
+az deployment group create \
+  --resource-group <rg> \
+  --template-file infra/bicep/main.bicep \
+  --parameters infra/bicep/params/prod.bicepparam
+
+az deployment group show -g <rg> -n <deployment> --query properties.outputs -o json
+```
+
+Then set the eight variables from those outputs and dispatch the release.
+
+**Use `prod.bicepparam`.** It pins `githubEnvironment = 'production'`, which is the subject the
+release's `deploy` job presents. `dev.bicepparam` pins `environment:dev` (and
+`infra/cli/deploy.sh` defaults `GITHUB_ENV=dev`), so a dev deployment lets `build-and-push` log in —
+it presents `ref:refs/heads/main`, which both files create — and then fails the `deploy` job with
+`AADSTS70021`. Pass `githubEnvironment=production` if you must deploy with the dev parameters.
+
+Verify both credentials before dispatching:
+
+```bash
+az identity federated-credential list --identity-name <identity> -g <rg> -o table
+# repo:<owner>/<repo>:ref:refs/heads/main      (build-and-push has no environment:)
+# repo:<owner>/<repo>:environment:production   (deploy)
+```
+
+#### Park it
+
+```bash
+az group delete --name <rg> --yes
+```
+
+That removes everything billable: both App Services and the plan, the DocumentDB cluster, the
+registry, the private endpoints and DNS zones, and the managed identities (so the federated
+credentials go with them). The GitHub variables can stay — they cost nothing, and a dispatch while
+parked is refused by the preflight with "the deployment is not provisioned" before anything is
+built or any Azure call is made.
+
+**Deleting only the apps does not stop the bill.** An empty App Service plan costs the same as a
+full one, and a DocumentDB cluster bills until the cluster itself is deleted. Delete the group.
+
+#### Bring it back
+
+Provision again (above). The identity is **new**, so `AZURE_CLIENT_ID` changes: re-read the
+outputs and re-set the variables. A stale client id is the `AADSTS700016` in issue #260.
+
+#### AADSTS codes the release can report
+
+| Code | Meaning | Fix |
+| --- | --- | --- |
+| `AADSTS700016` | the client id is not an identity in that tenant — parked, deleted, or from another tenant | provision, then re-set `AZURE_CLIENT_ID` from the new outputs |
+| `AADSTS70021` | the identity exists but has no federated credential for the subject the job presents | deploy with `prod.bicepparam`, or add the `environment:production` credential |
+
+A failed login is followed by a step that prints the ids that were presented and the subject the
+job needs, so neither code requires the portal. The client id is shown in short form there because
+`azure/login` registers it as a secret and masks the full value in the log.
+
 ### Health check
 
 `GET /api/health` is the readiness probe (#259). It answers `200 {"status":"ok","db":"up"}`
