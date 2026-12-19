@@ -123,6 +123,14 @@ describe('validateEnv placeholder secrets', () => {
     );
   });
 
+  // The value committed in the first revision of `apps/server/.env` and removed in #60
+  // (docs/operations.md, "Credentials in git history (#255)"). It is a typed phrase rather
+  // than a key; it is on the list so that restoring that file from history fails at boot
+  // instead of signing tokens with a value every clone carries.
+  it('rejects the secret committed in the first revision of .env', () => {
+    expect(() => validateEnv(withSecret('REPLACE_WITH_A_LONG_RANDOM_SECRET'))).toThrow(/placeholder/);
+  });
+
   it('rejects the placeholder the compose file used to default to', () => {
     expect(() =>
       validateEnv(withSecret('change-me-to-a-long-random-value-at-least-32-chars'))

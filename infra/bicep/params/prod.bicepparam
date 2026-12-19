@@ -12,9 +12,10 @@
 //   export DOCUMENTDB_ADMIN_PASSWORD='...'
 //   export GITHUB_OWNER=...  GITHUB_REPO=...
 //
-// The App Service settings (`DB_URI`, `JWT_SECRET`, `MAIL_*`) are **not** here either: they are
-// applied by the release workflow as app settings / Key Vault references, so the database
-// connection string (which contains the password) never enters a Bicep parameter file.
+// The App Service settings (`DB_URI`, `JWT_SECRET`, `MAIL_*`) are **not** here either: they are set
+// on the App Service after provisioning, because the release workflow changes only the image and
+// stores no secret (docs/operations.md, "Set the app settings"). That keeps the database
+// connection string — which contains the password — out of a committed file.
 
 using '../main.bicep'
 
