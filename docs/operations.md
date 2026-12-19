@@ -458,6 +458,59 @@ is built and Azure is not called — so a premature dispatch is a red run rather
 The smoke test failing before the swap means no rollback is needed: production was never
 touched.
 
+#### Verifying the images without Azure
+
+`build-and-push` is the **only** place either Dockerfile is executed: `ci.yml` builds through Nx,
+`ui-e2e` serves the bundle with the Angular dev server, and `docker compose` is not part of CI. So
+an image regression — a missing production dependency, a `COPY` of a path that moved — is found for
+the first time inside a release, where it reads like an Azure failure. Both images can be built and
+booted locally instead, which is the fork in the road worth having before a dispatch.
+
+The build context must carry full history: `version:build` stamps `git rev-list --count HEAD`, so a
+shallow clone stamps a wrong build number rather than failing (AGENTS.md).
+
+```bash
+docker build --file apps/server/Dockerfile --tag book-space-server:local .
+docker build --file apps/ui/Dockerfile --tag book-space-ui:local .
+
+# The API needs a database and a signing key. Any local mongod on 27017 will do; the seed is what
+# the smoke test below counts.
+docker run --detach --name api-local --network host \
+  -e DB_URI=mongodb://127.0.0.1:27017/book_space \
+  -e JWT_SECRET="$(openssl rand -base64 48)" \
+  -e PORT=3000 -e SEED_REFERENCE_DATA=true \
+  book-space-server:local
+
+docker run --detach --name ui-local --network host \
+  -e API_UPSTREAM=http://127.0.0.1:3000 \
+  book-space-ui:local
+```
+
+A pass is four answers, each of which rules out a different class of failure:
+
+```bash
+curl -s localhost:3000/api                       # {"message":"Hello API","version":"1.0.0+<count>"}
+curl -s localhost:3000/api/buildings | jq length  # 12 — the reference seed, and the bundle boots
+curl -sI localhost/ | grep -i content-security    # the nginx template was substituted
+curl -s localhost/api/buildings | jq length       # 12 — through nginx: the release's own assertion
+```
+
+The first line is the full-history check as well: `<count>` is the commit count of the context, so
+`1.0.0+0` means the generated file was never replaced and the build ran from a shallow clone. The
+last line is the same request `Smoke-test production through the frontend proxy` makes, so a `200`
+here proves the chain the release depends on — frontend, nginx proxy, API — without Azure.
+
+Recorded on `3888976` (2026-12-19), the commit this procedure was written against: both images
+built from a full clone, the API reported `1.0.0+142` and seeded twelve facilities, `GET /` served
+`index.html` with the CSP and a `no-cache` shell, a deep link answered `200` (SPA fallback),
+`assets/i18n/pl.json` came back gzipped and revalidatable, `Strict-Transport-Security` appeared only
+when `X-Forwarded-Proto: https` was sent, and `GET /api/buildings` through nginx returned twelve.
+
+The deploy job's three `az` invocations were checked against Azure CLI 2.94.1 in the same pass —
+`webapp config set --linux-fx-version`, `webapp deployment slot swap --target-slot`, and
+`acr login --name` each parse their arguments and stop at `az login`, which is what a renamed or
+removed flag would *not* do. Run any of them with dummy ids to re-check after a CLI upgrade.
+
 ### Provision, park and tear down
 
 The deployment is **one resource group**, so it can be torn down completely when it is not needed

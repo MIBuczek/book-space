@@ -150,6 +150,15 @@ Two traps:
 - **`--production` in the deps stage installs only `dependencies`.** The server bundle requires
   nothing from `devDependencies` at runtime; adding a runtime import of a dev-only package moves it
   to `dependencies` or the container fails at start with `Cannot find module`.
+- **The Dockerfiles run nowhere in CI, so a broken one surfaces first inside a release.**
+  `ci.yml` builds through Nx, `ui-e2e` uses the Angular dev server, and `docker compose` is not
+  part of the gate — `release.yml`'s `build-and-push` is the only executor. Build and boot both
+  images locally before trusting a dispatch:
+  `docs/operations.md`, "Verifying the images without Azure". A pass is `GET /api` reporting
+  `1.0.0+<count>` (the full-history stamp, so `+0` means a shallow context), `/api/buildings`
+  returning twelve facilities *through nginx* — the release's own smoke-test assertion — and `GET
+  /` carrying the CSP. That check separates "the image is wrong" from "Azure is wrong", which is
+  the first question after a failed release.
 
 ## Environment setup
 

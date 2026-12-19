@@ -116,7 +116,10 @@ without `DB_URI`.
 - [x] **T161** [P] `README.md` § Deployment: the Azure target, the release workflow, the private
       topology, rollback, the custom domain.
 - [x] **T162** [P] `docs/operations.md`: DocumentDB backup/DR (PITR), the release/rollback runbook,
-      and the private-network runbook (how to reach the API and the database for debugging).
+      and the private-network runbook (how to reach the API and the database for debugging). Since
+      #260 the release runbook also carries "Verifying the images without Azure": `build-and-push`
+      is the only place either Dockerfile is executed, so an image regression would otherwise
+      surface first inside a release and read as an Azure failure.
 - [x] **T163** Update `specs/001-booking-platform-rewrite/tasks.md` (T043) to note the Azure
       DocumentDB target, and comment on #47.
 
