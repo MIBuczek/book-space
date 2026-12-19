@@ -57,8 +57,8 @@ export PATH="$HOME/.local/bin:$PATH"
 ## Configuration
 
 The API reads its configuration from the environment. Locally, copy the template and fill in
-real values — **never commit `apps/server/.env`** (it is gitignored, and the legacy
-credentials are still in git history):
+real values — **never commit `apps/server/.env`** (it is gitignored; what was committed once and
+what happened to it is recorded in `docs/operations.md`, "Credentials in git history (#255)"):
 
 ```bash
 cp apps/server/.env.example apps/server/.env
@@ -69,6 +69,14 @@ The template ships no `JWT_SECRET` on purpose. A placeholder long enough to pass
 signing key anyone who reads this repository could use to mint an administrator token, so the API
 refuses to start on an empty value or on any value the documentation carries. The `printf` appends
 a real one; the file is read in order and the last `JWT_SECRET` wins.
+
+**One secret per environment, never copied.** `JWT_SECRET` is the only thing that makes a session
+token unforgeable, so a value shared between a local run and a deployment makes that deployment's
+tokens forgeable by anyone holding the local one — including anyone who has ever cloned this
+repository. Generate a fresh one for every environment (`openssl rand -hex 32`, or
+`openssl rand -base64 48`) and never copy one from a `.env`, a compose file or another deployment.
+`infra/cli/deploy.sh` follows the same rule: it generates a secret when none is set and preserves
+the existing one on a re-run, so re-provisioning does not sign every user out.
 
 | Key                            | Required | Purpose                                                                                                                                                                  |
 | ------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

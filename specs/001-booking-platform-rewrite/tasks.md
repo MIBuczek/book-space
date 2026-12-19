@@ -13,7 +13,7 @@ acceptance criteria pass and the tests it names exist and are green.
 
 ## Phase 1 — Foundation and security (blocks everything)
 
-- [x] T001 [P] Rotate and remove committed secrets; add `.env` to `.gitignore` and a CI guard that fails on a committed `.env` or on a known key pattern. (FR/NFR-001, research.md R3)
+- [x] T001 [P] Rotate and remove committed secrets; add `.env` to `.gitignore` and a CI guard that fails on a committed `.env` or on a known key pattern. (FR/NFR-001, research.md R3) The removal and the guard landed with the rewrite; the **rotation** half was assumed rather than done, which is what #255 found. Since #255 the audit and the dated status of each value are in `docs/operations.md` ("Credentials in git history"), the retired signing key is on `PLACEHOLDER_SECRETS` so restoring it fails at boot, and `README.md` states the one-secret-per-environment rule.
 - [x] T002 [P] Add a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) and a global exception filter that returns the `Error`/`ValidationError` shapes in `contracts/openapi.yaml`. (NFR-003)
 - [x] T003 [P] Extend `libs/models` with the target types: `TClientType`, `TPayment` (`CASH|TRANSFER|FREE`), `TSingleBookingStatus` (`INITIAL|DONE|CANCELED`), `IPlace`, `IUser` with `role`/`city`/`buildings`, `IBooking`, `IBookedTime`, `ISelectedExtraOption`, `JwtPayload`, `IValidationError`. (plan.md, data-model.md)
 - [x] T004 [P] Add structured logging and a request correlation id. (NFR-008)

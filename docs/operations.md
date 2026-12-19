@@ -400,6 +400,83 @@ Two things worth knowing when diagnosing a "signed out for no reason" report:
   plain http, and `TRUST_PROXY` decides whether the API believes the header. If sign-in "works" and
   every later request is anonymous, check those two settings before the code.
 
+## Credentials in git history (#255)
+
+`apps/server/.env` was committed once — added in `6730155` ("Create services endpoints (#1)"),
+removed in `5342e44` ("Add CI pipeline gating lint, tests and build (#60)"). Deleting it from `HEAD`
+does not remediate it: every clone carries it. This is the audit, so the next reader does not have
+to repeat the work or guess.
+
+`git log --all -- apps/server/.env` returns exactly those two commits, and no other `.env` file has
+ever been tracked. The file carried two keys and nothing else — no mail credential was ever in it:
+
+| Key | What it was | Verdict | Status |
+| --- | --- | --- | --- |
+| `DB_URI` | `mongodb+srv://user:password@cluster.mongodb.net/book_space` | the MongoDB Atlas **documentation example**, character for character — not a credential | nothing to rotate |
+| `JWT_SECRET` | a 33-character all-caps placeholder phrase, fingerprint `sha256:5cd4396c` | a typed phrase, not a generated key | retired 2026-12-19 |
+
+Why each verdict holds:
+
+- **`DB_URI` is the example, not a connection.** The user is `user`, the password is `password`, and
+  the host is the generic `cluster.mongodb.net` that Atlas puts in its own documentation — a real
+  cluster is `cluster0.<id>.mongodb.net`. `tools/scan-secrets.js` allowlists exactly this host and
+  password for the same reason: it has to let the shape through in `.env.example` and in the specs.
+  There is no server behind it to revoke.
+- **`JWT_SECRET` is a phrase.** A generated secret is `openssl rand -hex 32` (64 hex characters, as
+  `.env.example` requires) or base64 of 24+ random bytes; either contains digits and lower-case
+  letters. This value is 28 upper-case letters and five underscores, in six words — typed, not
+  generated. It is nonetheless **not** one of the placeholders the boot check already knew, so
+  nothing proved it was never used, and a signing key that was ever used mints an administrator
+  token for anyone holding it.
+
+It is recorded as **retired**, not as rotated, because `JWT_SECRET` is not a registered credential:
+it is a string the API and the token issuer share, so rotating it means choosing a different string
+everywhere it is read, and there is nothing at a provider to revoke. Three facts make the retirement
+complete rather than hopeful:
+
+- no known environment used it. The Azure deployment is torn down, and a new deployment is given a
+  fresh secret — `infra/cli/deploy.sh` generates one when `JWT_SECRET` is unset and preserves an
+  existing one on a re-run, so a secret is per environment and never copied;
+- the local file is gitignored (`.gitignore` lines 44–46) and absent from a fresh clone, and
+  `.env.example` ships the key empty, so the API refuses to start until a real one is generated;
+- `PLACEHOLDER_SECRETS` in `apps/server/src/app/config/env.validation.ts` now carries the retired
+  value, so restoring the old file from history makes the API **fail to start** instead of booting
+  with a published signing key. That is the mechanised half of this record.
+
+If you know of an environment that used that value, rotate it there and add the date to the table.
+That is the one fact the repository cannot establish on its own.
+
+### If the repository is ever made public
+
+The decision now is **not to rewrite history**, and the trigger to revisit it is the visibility
+change rather than a date:
+
+- the repository is private, so the exposure is limited to accounts that already have access, and
+  the only value that was ever more than a placeholder is a signing key no known environment uses;
+- a rewrite is not free. `git filter-repo` changes **every** commit hash, so every open pull request
+  has to be rebased onto a new base, every clone has to be re-cloned, and
+  `git rev-list --count HEAD` — which stamps the build number (`libs/version`) — moves, so the
+  deployed version numbers restart from a different point.
+
+**Before** the repository is made public, rewrite. Removing the file from every commit while leaving
+the rest of the history intact:
+
+```bash
+git filter-repo --path apps/server/.env --invert-paths
+```
+
+Then force-push every branch, rebase or re-open the open pull requests, and re-clone. Not "later":
+once the repository is public the history is copied within minutes, and a rewrite then removes
+nothing from the copies.
+
+### What stops a recurrence
+
+Four checks, in the order a mistake would meet them: `.gitignore` keeps `.env` out of `git add`
+(`.env`, `.env.*`, `!.env.example`); `.env.example` ships `JWT_SECRET` empty and the API refuses to
+start on an empty value; `PLACEHOLDER_SECRETS` refuses the values this repository publishes **and**
+the one this record retires; `tools/scan-secrets.js` fails CI on a credential-shaped string in a
+tracked file, and `tools/scan-bundle.js` on one in the built bundle.
+
 ## Azure deployment
 
 The production target is Azure (`specs/003-azure-deployment`). Two App Services — a public UI
@@ -570,6 +647,34 @@ az identity federated-credential list --identity-name <identity> -g <rg> -o tabl
 # repo:<owner>/<repo>:environment:production   (deploy)
 ```
 
+#### Set the app settings
+
+The deployment carries no `DB_URI` and no `JWT_SECRET`, and the release workflow changes only the
+image — it writes no settings, so neither the connection string (which holds the database
+password) nor the signing key has to be stored as a GitHub secret. Set them once per deployment,
+from the environment, before the first dispatch:
+
+```bash
+export RG=<rg> API_APP=<apiAppName output>
+export DB_URI="$(az deployment group show -g "$RG" -n <deployment> \
+  --query properties.outputs.databaseConnectionString.value -o tsv)"
+export JWT_SECRET="$(openssl rand -base64 48)"   # this environment's own secret
+
+for scope in '' '--slot staging'; do
+  az webapp config appsettings set -g "$RG" -n "$API_APP" $scope \
+    --settings "DB_URI=$DB_URI" "JWT_SECRET=$JWT_SECRET"
+done
+```
+
+Both the app **and** its `staging` slot: `app-service.bicep` writes the slot's own `appsettings`
+resource with the base settings only, so a slot left unset is an API that boots with no `DB_URI` —
+and the swap then promotes it into production, with the smoke test as the only warning. Everything
+else (`WEBSITES_PORT`, the registry URL, the DNS settings, `API_UPSTREAM`) comes from Bicep.
+
+`infra/cli/deploy.sh` does all of this for you — the settings, both slots, the VNet integration and
+the private DNS — and generates `JWT_SECRET` when none is set. Use it if you would rather not run
+the `az` commands by hand.
+
 #### Park it
 
 ```bash
@@ -725,7 +830,8 @@ dropped quietly.
      --role "Communication and Email Service Owner" \
      --scope "$(az communication show -n "$ACS_NAME" -g "$RG" --query id -o tsv)"
    ```
-5. **Set the app settings** (a release step, not a rebuild):
+5. **Set the app settings** (an operator step, not a rebuild — the release changes only the image;
+   see "Set the app settings" above):
    `MAIL_PROVIDER=acs`, `MAIL_ACS_ENDPOINT=https://<resource>.<region>.communication.azure.com`,
    `MAIL_FROM=rezerwacje@mail.example.com`. `MAIL_FROM` must be on the verified domain — a
    sender on any other domain is refused by ACS, not by us.

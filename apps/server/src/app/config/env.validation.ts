@@ -159,7 +159,7 @@ class EnvironmentVariables {
 }
 
 /**
- * Values that this repository publishes as documentation.
+ * Values that this repository publishes as documentation, plus the one it once committed.
  *
  * Every one of them is long enough to satisfy the length rule, which is exactly the problem: a
  * copy-pasted placeholder is a signing key anybody can read, and `RolesGuard` trusts whatever
@@ -176,6 +176,11 @@ const PLACEHOLDER_SECRETS = new Set([
   'replace-me',
   'secret',
   'your-secret',
+  // The value committed in the first revision of `apps/server/.env` and removed in #60
+  // (docs/operations.md, "Credentials in git history (#255)"). It is a typed phrase rather
+  // than a key, and it is listed so that restoring that file from history fails at boot
+  // instead of signing tokens with a value every clone carries.
+  'replace_with_a_long_random_secret',
 ]);
 
 /** The submitted secret in the form the placeholder check compares: trimmed, lower-cased. */

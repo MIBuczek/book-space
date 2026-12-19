@@ -374,8 +374,11 @@ containing `test`.
   same project, which trips `@nx/enforce-module-boundaries`. Cross-project imports use
   the `@models/*` alias, which is fine.
 - **Never commit `apps/server/.env`.** It is gitignored; `apps/server/.env.example` is the
-  template. The real MongoDB URI and `JWT_SECRET` were committed historically and remain in
-  git history.
+  template. It was committed once (`6730155`) and removed in `5342e44`; the audit — what the two
+  values actually were, why one is a documentation placeholder and the other is retired, and the
+  history-rewrite decision — is in `docs/operations.md`, "Credentials in git history (#255)". The
+  retired value is on `PLACEHOLDER_SECRETS`, so restoring the old file from history fails at boot
+  instead of signing tokens with it.
 - **`ui:test` is no longer a single spec (T032).** The UI foundation landed the shell, the core
   stores/guards/interceptors and the shared kit with specs for each, so the project now has a
   real suite. The original warning still holds in spirit: a green UI run is evidence the
@@ -1969,9 +1972,12 @@ infrastructure is `infra/bicep/` and the release is `.github/workflows/release.y
 - **A `.bicepparam` reads secrets from the environment, never from the file.** `dev`/`prod`
   parameter files use `readEnvironmentVariable('DOCUMENTDB_ADMIN_PASSWORD')` and the GitHub
   coordinates, because a committed password is the leak the private topology exists to avoid. The
-  app settings (`DB_URI`, `JWT_SECRET`, `MAIL_*`) are applied by the release as settings, not
-  written into a parameter file, so the connection string (which carries the password) never
-  enters a committed file.
+  app settings (`DB_URI`, `JWT_SECRET`, `MAIL_*`) are set on the App Service **after**
+  provisioning, not written into a parameter file and not written by the release (which changes
+  only the image and stores no secret), so the connection string (which carries the password)
+  never enters a committed file. Set them on the app **and** its `staging` slot:
+  `app-service.bicep` gives the slot its own `appsettings` resource with the base settings only,
+  so a slot without them swaps an API into production that boots with no `DB_URI`.
 
 ## Logging
 
