@@ -41,6 +41,9 @@
           }
         ],
         "styles": [
+          "@fullcalendar/angular/skeleton.css",
+          "@fullcalendar/angular/themes/classic/theme.css",
+          "@fullcalendar/angular/themes/classic/palette.css",
           "apps/ui/src/styles.scss"
         ],
         "scripts": [],

@@ -182,9 +182,10 @@ const resolveBookingListRequest = (
  * a key set to `undefined` is dropped by the driver, but building it explicitly keeps
  * the intended query readable in a failing assertion.
  *
- * The period maps to `createdAt`, matching the legacy `getBookingsDataByDate`. `from`
- * and `to` are inclusive, which is why they are `$gte`/`$lte`: a period is "1 Aug to
- * 31 Aug" and a booking created at any instant on 31 Aug belongs to it.
+ * The period maps to the day of at least one embedded booked time, because the calendar
+ * displays scheduled slots rather than when a request was submitted. `$elemMatch` keeps
+ * both bounds on the same slot (and lets MongoDB bound the multikey day index); the bounds
+ * are inclusive so a slot on either edge belongs to the requested period.
  */
 const buildBookingQuery = (filter: IBookingListFilter): Record<string, unknown> => {
   const query: Record<string, unknown> = {archive: filter.archive};
@@ -208,7 +209,7 @@ const buildBookingQuery = (filter: IBookingListFilter): Record<string, unknown> 
     // not an identifier staff look a booking up by.
     //
     // No index can serve this: MongoDB cannot bound an index scan with an unanchored
-    // case-insensitive regex, so the filter is applied to the rows the period's recency
+    // case-insensitive regex, so the filter is applied to the rows the period's slot-day
     // index returns. The period is the bound — the public calendar must name one and staff
     // default to the academic year — and `data-model.md` ("Searching the tenant name")
     // records why a prefix anchor and a text index were rejected for changing FR-021.
@@ -222,7 +223,7 @@ const buildBookingQuery = (filter: IBookingListFilter): Record<string, unknown> 
     if (filter.to !== undefined) {
       range.$lte = filter.to;
     }
-    query.createdAt = range;
+    query.bookedTimes = {$elemMatch: {day: range}};
   }
   return query;
 };

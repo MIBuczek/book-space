@@ -71,7 +71,7 @@ const SIZE_OPTIONS = SIZES;
     <section class="bs-page">
       <book-space-page-header [title]="'facilities.title'" />
 
-      <div class="bs-facilities__controls">
+      <div class="bs-facilities__controls bs-card">
         <book-space-select
           [label]="'facilities.city' | translate"
           [options]="cityOptions()"
@@ -96,7 +96,7 @@ const SIZE_OPTIONS = SIZES;
       } @else if (facilitiesResource.status() === 'error') {
         <p role="alert">{{ 'facilities.loadError' | translate }}</p>
       } @else if (selectedFacility(); as facility) {
-        <section class="bs-facilities__details" [attr.aria-label]="'facilities.detailsAria' | translate">
+        <section class="bs-facilities__details bs-card" [attr.aria-label]="'facilities.detailsAria' | translate">
           <h2>{{ 'facilities.detailsHeading' | translate }}</h2>
           <dl>
             @for (row of details(); track row.label) {
@@ -116,7 +116,7 @@ const SIZE_OPTIONS = SIZES;
           }
         </section>
 
-        <section class="bs-facilities__employees" [attr.aria-label]="'facilities.employeesAria' | translate">
+        <section class="bs-facilities__employees bs-card" [attr.aria-label]="'facilities.employeesAria' | translate">
           <h2>{{ 'facilities.employeesHeading' | translate }}</h2>
           <book-space-table
             [caption]="'facilities.employeesCaption' | translate"
@@ -136,7 +136,7 @@ const SIZE_OPTIONS = SIZES;
         </section>
 
         @if (canSend()) {
-          <section class="bs-facilities__message" [attr.aria-label]="'facilities.messageAria' | translate">
+          <section class="bs-facilities__message bs-card" [attr.aria-label]="'facilities.messageAria' | translate">
             <h2>{{ 'facilities.messageHeading' | translate }}</h2>
 
             <book-space-select
@@ -311,11 +311,11 @@ const SIZE_OPTIONS = SIZES;
         padding: 1rem 0;
       }
       .bs-facilities__controls {
-        display: flex;
-        align-items: flex-end;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+        align-items: end;
+        gap: var(--bs-space-4);
+        margin-bottom: var(--bs-space-6);
       }
       .bs-facilities__details dl {
         display: grid;
@@ -353,12 +353,12 @@ const SIZE_OPTIONS = SIZES;
       }
       .bs-facilities__employees,
       .bs-facilities__message {
-        margin-top: 1rem;
+        margin-top: var(--bs-space-6);
       }
       .bs-facilities__message {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: var(--bs-space-3);
         max-width: 32rem;
       }
       .bs-facilities__message-actions {

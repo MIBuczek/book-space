@@ -8,7 +8,7 @@ import {createMongoTestContext, MongoTestContext} from '../../testing/mongo-test
  * The pure resolver has its own spec and the service is covered with stubs. What only an
  * end-to-end request can show is that the filters are attached to the route a client
  * reaches, that they survive a real Mongoose query (a `place.city` filter against the
- * nested object, a `createdAt` range), that the envelope's `total` is the pre-pagination
+ * nested object, a booked-time day range), that the envelope's `total` is the pre-pagination
  * count, and that an anonymous caller is refused when it names no period.
  */
 describe('booking list filters and pagination over HTTP', () => {
@@ -20,9 +20,8 @@ describe('booking list filters and pagination over HTTP', () => {
   const CITY = 'siechnice';
 
   /**
-   * A booking created at a chosen instant. `createdAt` is seeded rather than left to the
-   * default so the period assertions are exact; it is `immutable` on updates, not on
-   * insert, so `create` writes it.
+   * A booking created at a chosen instant. `createdAt` is seeded independently of its slot
+   * date so the period assertions prove that calendar reads use scheduled dates.
    */
   const booking = (createdAt: string, overrides: Record<string, unknown> = {}) => ({
     type: 'INDIVIDUAL',
@@ -97,9 +96,23 @@ describe('booking list filters and pagination over HTTP', () => {
   const WIDE = 'from=2020-01-01T00:00:00.000Z&to=2030-01-01T00:00:00.000Z';
 
   describe('period filter', () => {
-    it('includes a booking created inside the range and excludes one outside it', async () => {
-      await bookingModel.create(booking('2026-08-15T12:00:00.000Z'));
-      await bookingModel.create(booking('2027-01-15T12:00:00.000Z'));
+    it('includes bookings by slot date regardless of when they were created', async () => {
+      await bookingModel.create(booking('2027-01-15T12:00:00.000Z', {
+        bookedTimes: [{
+          day: new Date('2026-08-15T00:00:00.000Z'),
+          startHours: new Date('2026-08-15T10:00:00.000Z'),
+          endHours: new Date('2026-08-15T11:00:00.000Z'),
+          status: 'INITIAL',
+        }],
+      }));
+      await bookingModel.create(booking('2026-08-15T12:00:00.000Z', {
+        bookedTimes: [{
+          day: new Date('2026-09-01T00:00:00.000Z'),
+          startHours: new Date('2026-09-01T10:00:00.000Z'),
+          endHours: new Date('2026-09-01T11:00:00.000Z'),
+          status: 'INITIAL',
+        }],
+      }));
 
       const {items, total} = await pageOf('from=2026-08-01T00:00:00.000Z&to=2026-08-31T23:59:59.999Z');
 
@@ -108,8 +121,22 @@ describe('booking list filters and pagination over HTTP', () => {
     });
 
     it('treats the bounds as inclusive', async () => {
-      await bookingModel.create(booking('2026-08-01T00:00:00.000Z'));
-      await bookingModel.create(booking('2026-08-31T23:59:59.999Z'));
+      await bookingModel.create(booking('2026-07-01T00:00:00.000Z', {
+        bookedTimes: [{
+          day: new Date('2026-08-01T00:00:00.000Z'),
+          startHours: new Date('2026-08-01T10:00:00.000Z'),
+          endHours: new Date('2026-08-01T11:00:00.000Z'),
+          status: 'INITIAL',
+        }],
+      }));
+      await bookingModel.create(booking('2026-09-01T00:00:00.000Z', {
+        bookedTimes: [{
+          day: new Date('2026-08-31T23:59:59.999Z'),
+          startHours: new Date('2026-08-31T10:00:00.000Z'),
+          endHours: new Date('2026-08-31T11:00:00.000Z'),
+          status: 'INITIAL',
+        }],
+      }));
 
       const {total} = await pageOf('from=2026-08-01T00:00:00.000Z&to=2026-08-31T23:59:59.999Z');
 

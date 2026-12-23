@@ -4,6 +4,10 @@ export default {
   // Angular components need a DOM; the nx preset defaults to node.
   testEnvironment: 'jsdom',
   setupFilesAfterEnv: ['<rootDir>/src/test-setup.ts'],
+  moduleNameMapper: {
+    '^@fullcalendar/angular$': '<rootDir>/src/testing/fullcalendar-stub.ts',
+    '^@fullcalendar/angular/.*$': '<rootDir>/src/testing/fullcalendar-plugin-stub.ts',
+  },
   coverageDirectory: '../../coverage/apps/ui',
   // `json-summary` is what the CI step reads to print the per-project table.
   coverageReporters: ['html', 'json-summary'],

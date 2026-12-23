@@ -82,7 +82,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
     <section class="bs-page">
       <book-space-page-header [title]="'bookings.title'" />
 
-      <div class="bs-bookings__controls">
+      <div class="bs-bookings__controls bs-card">
         <book-space-select
           [label]="'bookings.city' | translate"
           [options]="cityOptions()"
@@ -231,7 +231,7 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         />
 
         @if (canSeeConflicts()) {
-          <p class="bs-bookings__conflicts" [class.bs-bookings__conflicts--active]="conflictCount() > 0">
+          <p class="bs-bookings__conflicts" role="status" [class.bs-bookings__conflicts--active]="conflictCount() > 0">
             {{ 'bookings.conflicts' | translate: {count: conflictCount()} }}
           </p>
         }
@@ -366,11 +366,14 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         padding: 1rem 0;
       }
       .bs-bookings__controls {
-        display: flex;
-        align-items: flex-end;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+        align-items: end;
+        gap: var(--bs-space-4);
+        margin-bottom: var(--bs-space-6);
+      }
+      .bs-bookings__controls > book-space-checkbox {
+        align-self: center;
       }
       .bs-bookings__details {
         padding: 0.5rem 0;
@@ -386,9 +389,20 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         text-align: left;
       }
       .bs-bookings__conflicts {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+        padding: var(--bs-space-2) var(--bs-space-3);
+        border: 1px solid var(--bs-color-border);
+        border-radius: var(--bs-radius-pill);
+        background: var(--bs-color-surface-muted);
         color: var(--bs-color-text-muted);
+        font-size: var(--bs-font-size-14);
       }
       .bs-bookings__conflicts--active {
+        border-color: var(--bs-color-danger);
+        background: var(--bs-color-danger-bg);
         color: var(--bs-color-danger);
         font-weight: 600;
       }

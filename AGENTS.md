@@ -713,9 +713,10 @@ containing `test`.
   request without both `from` and `to` is `422` (`BookingRangeRequiredError` →
   `UnprocessableEntityException`), because the unbounded read is the exposure issue #26 names.
   Staff default to the current academic year; `all=true` is administrator-only and refused with
-  `403` for anyone else. The period filters `createdAt` (a field T022 adds to the schema), not
-  the slot date, matching the legacy `getBookingsDataByDate`. The `items` are redacted for a
-  public caller, never the envelope — redacting the envelope would drop the paging fields.
+  `403` for anyone else. The period matches `bookedTimes.day`: a booking is included when at
+  least one scheduled slot falls inside the inclusive range, regardless of `createdAt`. The
+  `items` are redacted for a public caller, never the envelope — redacting the envelope would
+  drop the paging fields.
   Specs that hit `GET /bookings` anonymously (`error-mapping.spec.ts`,
   `bookings.integration.spec.ts`) must now pass a period.
 - **Booking ownership is an exact identity on `createdBy`, and the acting user's `_id` is an

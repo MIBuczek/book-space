@@ -35,6 +35,63 @@ body {
   background: var(--bs-color-surface);
 }
 
+.fc-theme-classic {
+  --fc-classic-button: var(--bs-color-surface-muted);
+  --fc-classic-button-border: var(--bs-color-primary);
+  --fc-classic-button-foreground: var(--bs-color-text);
+  --fc-classic-button-strong: var(--bs-color-accent);
+  --fc-classic-button-strong-border: var(--bs-color-midnight);
+}
+
+.bs-calendar__event-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 1.5rem;
+}
+
+.bs-calendar__event-content--default {
+  color: var(--bs-color-text);
+}
+
+.bs-calendar__event-content--done {
+  color: var(--bs-color-gray-200);
+}
+
+.fc-event:hover .bs-calendar__event-content--done {
+  color: var(--bs-color-text);
+}
+
+.bs-calendar__event-status {
+  font-weight: var(--bs-font-weight-semibold);
+}
+
+.bs-calendar__event-status--corner {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--bs-color-white);
+  line-height: 1;
+}
+
+.bs-calendar__event-status--accepted {
+  background-color: var(--bs-color-success);
+}
+
+.bs-calendar__event-status--pending {
+  background-color: var(--bs-color-gray-500);
+}
+
+.bs-calendar__today {
+  background-color: var(--bs-color-surface-muted);
+}
+
 h1,
 h2,
 h3,

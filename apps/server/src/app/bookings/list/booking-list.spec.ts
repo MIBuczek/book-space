@@ -113,16 +113,22 @@ describe('buildBookingQuery', () => {
     expect(buildBookingQuery({archive: false})).toEqual({archive: false});
   });
 
-  it('maps the period to an inclusive createdAt range', () => {
+  it('maps the period to an inclusive booked-time day range', () => {
     expect(buildBookingQuery({archive: false, from: AUG, to: SEP})).toEqual({
       archive: false,
-      createdAt: {$gte: AUG, $lte: SEP},
+      bookedTimes: {$elemMatch: {day: {$gte: AUG, $lte: SEP}}},
     });
   });
 
   it('opens the range on the side that has no bound', () => {
-    expect(buildBookingQuery({archive: false, from: AUG})).toEqual({archive: false, createdAt: {$gte: AUG}});
-    expect(buildBookingQuery({archive: false, to: SEP})).toEqual({archive: false, createdAt: {$lte: SEP}});
+    expect(buildBookingQuery({archive: false, from: AUG})).toEqual({
+      archive: false,
+      bookedTimes: {$elemMatch: {day: {$gte: AUG}}},
+    });
+    expect(buildBookingQuery({archive: false, to: SEP})).toEqual({
+      archive: false,
+      bookedTimes: {$elemMatch: {day: {$lte: SEP}}},
+    });
   });
 
   it('reads the facility fields off the nested place object', () => {
