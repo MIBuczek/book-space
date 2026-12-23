@@ -3,10 +3,12 @@
 # Two ecosystems: the Yarn workspace and the actions the workflows use. A pinned action is a
 # dependency like any other — a compromised tag is the same problem as a compromised package.
 #
-# The `ignore` entries are the three version ceilings `AGENTS.md` documents, not staleness:
+# The `ignore` entries are the version ceilings `AGENTS.md` documents, not staleness:
 # Nx 24 empties the executors this workspace calls, NestJS 12 is unreachable while `@nx/nest`
-# peers `<12`, and TypeScript 7 is unreachable while Angular 22 peers `<6.1`. A Dependabot PR
-# that crosses one of them cannot be merged, so it is not opened.
+# peers `<12`, TypeScript 7 is unreachable while Angular 22 peers `<6.1`, and the three at the
+# bottom are walls of a different kind — a test runner that cannot load the new major, and a
+# formatter major that is a repo-wide reformat. A Dependabot PR that crosses one of them cannot
+# be merged, so it is not opened.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -81,6 +83,14 @@ updates:
       # a stale one. Migrating it is its own task.
       - dependency-name: pdfkit
         versions: ['>=0.18.0']
+      # `pdf-parse` 2.x bundles pdf.js 5, which starts its worker with a dynamic `import()` that
+      # jest's vm sandbox rejects ("A dynamic import callback was invoked without
+      # --experimental-vm-modules") — the message the Mongo test harness works around with
+      # `runtimeAdapters`. It does pass with that flag set, but enabling it for a dev-only parser
+      # changes the runtime all 1320 server specs execute in and makes the harness's workaround
+      # read as unnecessary. Same wall as `pdfkit` above, and this dependency never ships.
+      - dependency-name: pdf-parse
+        versions: ['2.x']
       # A formatter major is only half a change: adopting it means one repo-wide reformat commit,
       # which should be reviewed on its own. Nothing in CI runs prettier, so staying on 2.x costs
       # nothing today.

@@ -1499,6 +1499,18 @@ Three things that are easy to get wrong:
   Import `pdf-parse/lib/pdf-parse.js` directly: the package entry point switches to a debug mode
   that reads a bundled sample file when `module.parent` is undefined, which is what happens under
   Jest. The package ships no types, so `reporting/pdf/pdf-parse.d.ts` declares the one function.
+  **It stays on 1.1.4, and `.github/dependabot.yml` ignores 2.x.** 2.x bundles pdf.js 5, which
+  starts its worker with a dynamic `import()` that Jest's vm sandbox rejects — `Setting up fake
+  worker failed: "A dynamic import callback was invoked without --experimental-vm-modules"`, the
+  same message the Mongo harness's `runtimeAdapters` note names, and this package's `node` and
+  `worker` subpaths do not avoid it (in Node pdf.js disables the real worker outright). The port
+  is small — `new PDFParse({data}); const {text, total} = await getText(); await destroy()`, and
+  `total` replaces `numpages` — and it *passes* with `NODE_OPTIONS=--experimental-vm-modules`
+  (measured: 1320/1320). What argues against is the blast radius: that flag changes the runtime
+  every server spec executes in, so the harness's workaround would look unnecessary and could be
+  deleted by the next reader. It is a test-only parser that never ships, so the wall is cheaper
+  than the flag — the same reasoning as the `pdfkit` entry above. Revisit only if something else
+  makes the flag necessary.
 - **`Buffer` and `Uint8Array<ArrayBuffer>` are nominally incompatible under these
   `@types/node` typings.** `Buffer.slice()` is declared to return `Buffer`, so a `Buffer` fails
   the structural check wherever `StreamableFile` or `Buffer.concat` wants
