@@ -40,8 +40,8 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
  *
  * The legacy `Calender.tsx` rendered FullCalendar with week, day and list views, Polish
  * locale, `06:00`–`24:00`, Monday first, event colouring by state and `QUIT` slots hidden.
- * This is the hand-rolled equivalent: no FullCalendar dependency, the same semantics, built
- * through FullCalendar, with signal-driven booking reads and facility-local period bounds.
+ * This renders FullCalendar with those semantics, driven by signals: the booking read follows the
+ * view on screen, and the period it asks for is facility-local.
  *
  * The city and facility selectors need the facility list, which `GET /buildings` serves to a
  * public caller (T034). The list is fetched once and filtered in the browser rather than
@@ -308,7 +308,13 @@ export class PublicCalendarComponent {
     slotMinTime: '06:00:00',
     slotMaxTime: '24:00:00',
     dayMaxEvents: true,
-    height: 'auto',
+    // A fixed height, not `'auto'`. With `height: 'auto'` the calendar sizes itself from its
+    // content while `dayMaxEvents` measures that content to decide "+N more": each render changes
+    // the height that triggered it, Chrome reports `ResizeObserver loop completed with undelivered
+    // notifications` (FullCalendar's observer calls back synchronously), and Cypress fails every
+    // spec on the page. A fixed height gives the time grid its own scroll area — 18 hours at
+    // 3rem/hour is taller than any viewport — and makes the observation converge.
+    height: 736,
     events: this.fullCalendarEvents(),
     eventClass: 'bs-event',
     datesSet: (arg) => this.onDatesSet(arg),
