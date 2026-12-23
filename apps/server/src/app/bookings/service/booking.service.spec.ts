@@ -378,7 +378,7 @@ describe('BookingService', () => {
       await service.findAllBooking({from: FROM, to: TO}, false);
 
       const [criteria] = modelMock.find.mock.calls[0];
-      expect(Object.keys(criteria).sort()).toEqual(['accepted', 'archive', 'createdAt']);
+      expect(Object.keys(criteria).sort()).toEqual(['accepted', 'archive', 'bookedTimes']);
     });
 
     it('refuses a public request without a period', async () => {
@@ -394,11 +394,12 @@ describe('BookingService', () => {
       expect(criteria.archive).toBe(false);
     });
 
-    it('ranges the period over createdAt, inclusive on both ends', async () => {
+    it('ranges the period over booked-time days, inclusive on both ends', async () => {
       await service.findAllBooking({from: FROM, to: TO}, true);
 
       const [criteria] = modelMock.find.mock.calls[0];
-      expect(criteria.createdAt).toEqual({$gte: FROM, $lte: TO});
+      expect(criteria.bookedTimes).toEqual({$elemMatch: {day: {$gte: FROM, $lte: TO}}});
+      expect(criteria).not.toHaveProperty('createdAt');
     });
 
     it('counts with the same filter it reads with', async () => {
@@ -425,12 +426,13 @@ describe('BookingService', () => {
 
     it('defaults a staff request with no period to the academic year containing now', async () => {
       // `now` is not injectable through the service, so this asserts the shape rather
-      // than an exact instant: a bounded createdAt range on both ends.
+      // than an exact instant: a bounded slot-day range on both ends.
       await service.findAllBooking({}, true);
 
       const [criteria] = modelMock.find.mock.calls[0];
-      expect(criteria.createdAt).toHaveProperty('$gte');
-      expect(criteria.createdAt).toHaveProperty('$lte');
+      expect(criteria.bookedTimes).toEqual({
+        $elemMatch: {day: {$gte: expect.any(Date), $lte: expect.any(Date)}},
+      });
     });
 
     it('maps a driver failure on the read to an HTTP error', async () => {

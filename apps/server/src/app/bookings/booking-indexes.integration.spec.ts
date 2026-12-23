@@ -73,6 +73,10 @@ describe('booking indexes over a real database', () => {
     );
   });
 
+  it('builds the slot-day index used by calendar period reads without a facility filter', async () => {
+    expect(await indexKeys()).toContain(JSON.stringify({'bookedTimes.day': 1}));
+  });
+
   // The reporting read's index carries the slot day as well (#257): without it the planner stops
   // its bounds at `accepted` and the day filter is applied to every booking the client ever made.
   it('builds the client index with the slot day, and not the key it supersedes', async () => {

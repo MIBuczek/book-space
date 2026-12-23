@@ -234,7 +234,12 @@ describe('booking read performance over HTTP', () => {
     // directly so the plan is observable. A `COLLSCAN` here is the regression that would
     // make the timing above fail on a larger data set than a test seeds.
     const explained = (await bookingModel
-      .find({archive: false, accepted: true, createdAt: {$gte: new Date(academicFrom), $lte: new Date(academicTo)}})
+      .find(buildBookingQuery({
+        archive: false,
+        accepted: true,
+        from: new Date(academicFrom),
+        to: new Date(academicTo),
+      }))
       .sort({createdAt: -1, _id: -1})
       .limit(50)
       .explain('executionStats')) as {
@@ -353,8 +358,8 @@ describe('booking read performance over HTTP', () => {
       console.log(
         `[#258] tenant-name search examined ${explained.executionStats.totalDocsExamined} of ${IN_YEAR} in-year rows`
       );
-      // The period bounds the search: the regex is applied to the rows the index returns, so the
-      // 300 out-of-year rows are never examined even though their tenant is a match.
+      // The scheduled-day period bounds the search: the regex is applied to the rows the
+      // slot-day index returns, so the out-of-period rows are never examined.
       expect(explained.executionStats.totalDocsExamined).toBeLessThanOrEqual(IN_YEAR);
     });
 

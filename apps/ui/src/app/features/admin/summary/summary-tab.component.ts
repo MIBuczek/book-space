@@ -62,7 +62,7 @@ const thisMonth = (): Date => {
     <section class="bs-page">
       <book-space-page-header [title]="'summary.title'" />
 
-      <div class="bs-summary__controls">
+      <div class="bs-summary__controls bs-card">
         <book-space-select
           [label]="'summary.client' | translate"
           [placeholder]="'summary.clientPlaceholder' | translate"
@@ -95,7 +95,7 @@ const thisMonth = (): Date => {
         <p role="alert">{{ error }}</p>
       }
 
-      <div class="bs-summary__actions">
+      <div class="bs-summary__actions bs-card">
         <book-space-button [disabled]="!canGenerate()" (pressed)="generate()">
           {{ 'summary.generate' | translate }}
         </book-space-button>
@@ -183,17 +183,22 @@ const thisMonth = (): Date => {
       .bs-summary__downloads {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
+        gap: var(--bs-space-4);
         align-items: flex-end;
-        margin-bottom: 1rem;
+        margin-bottom: var(--bs-space-6);
+      }
+      .bs-summary__controls {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+        align-items: end;
       }
       .bs-summary__totals {
         list-style: none;
         padding: 0;
       }
       .bs-summary__booking {
-        border-bottom: 1px solid #ccc;
-        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--bs-color-border);
+        padding: var(--bs-space-2) 0;
       }
     `,
   ],

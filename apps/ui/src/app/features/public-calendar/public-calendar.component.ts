@@ -1,19 +1,31 @@
-import {Component, computed, inject, linkedSignal, signal} from '@angular/core';
+import {Component, computed, inject, linkedSignal, signal, viewChild} from '@angular/core';
 import {rxResource} from '@angular/core/rxjs-interop';
 import {TranslatePipe} from '@ngx-translate/core';
-import {injectTranslate} from '@booking/i18n';
+import {LanguageStore, injectTranslate} from '@booking/i18n';
 import {IPublicBuilding} from '@models/building.model';
+import {
+  CalendarOptions,
+  DatesSetInfo,
+  EventClickInfo,
+  EventDisplayInfo,
+  EventInput,
+} from '@fullcalendar/angular';
+import {FullCalendarComponent, FullCalendarModule} from '@fullcalendar/angular';
+import dayGridPlugin from '@fullcalendar/angular/daygrid';
+import interactionPlugin from '@fullcalendar/angular/interaction';
+import listPlugin from '@fullcalendar/angular/list';
+import timeGridPlugin from '@fullcalendar/angular/timegrid';
+import classicThemePlugin from '@fullcalendar/angular/themes/classic';
+import plLocale from '@fullcalendar/angular/locales/pl';
 import {BookingsApi} from '../../core/bookings.api';
 import {FacilitiesApi} from '../../core/facilities.api';
 import {SessionStore} from '../../core/session.store';
-import {ButtonComponent, ISelectOption, SelectComponent} from '../../shared/ui';
+import {ButtonComponent, ISelectOption, ModalComponent, SelectComponent} from '../../shared/ui';
 import {
   ICalendarEvent,
   TCalendarView,
   bookingsToEvents,
   dayColumn,
-  eventsOnDay,
-  gridHours,
   monthLabel,
   periodFor,
   shiftAnchor,
@@ -28,8 +40,8 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
  *
  * The legacy `Calender.tsx` rendered FullCalendar with week, day and list views, Polish
  * locale, `06:00`–`24:00`, Monday first, event colouring by state and `QUIT` slots hidden.
- * This is the hand-rolled equivalent: no FullCalendar dependency, the same semantics, built
- * on signals so the zoneless change detection sees every update.
+ * This renders FullCalendar with those semantics, driven by signals: the booking read follows the
+ * view on screen, and the period it asks for is facility-local.
  *
  * The city and facility selectors need the facility list, which `GET /buildings` serves to a
  * public caller (T034). The list is fetched once and filtered in the browser rather than
@@ -47,7 +59,7 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
  */
 @Component({
   selector: 'book-space-public-calendar',
-  imports: [SelectComponent, ButtonComponent, TranslatePipe],
+  imports: [SelectComponent, ButtonComponent, ModalComponent, TranslatePipe, FullCalendarModule],
   template: `
     <section class="bs-page">
       <h1>{{ 'calendar.title' | translate }}</h1>
@@ -93,52 +105,9 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
           <p role="status">{{ 'calendar.loading' | translate }}</p>
         } @else if (bookingsResource.status() === 'error') {
           <p role="alert">{{ 'calendar.loadError' | translate }}</p>
-        } @else if (view() === 'list' || view() === 'month') {
-          <ul class="bs-calendar__list">
-            @for (event of events(); track event.id) {
-              <li>
-                <button type="button" class="bs-event" (click)="select(event)">
-                  <span class="bs-event__day">{{ event.day }}</span>
-                  <span class="bs-event__title">{{ event.title }}</span>
-                  <span class="bs-event__time">{{ event.start }}–{{ event.end }}</span>
-                  <span class="bs-event__status">{{ statusText(event) }}</span>
-                </button>
-              </li>
-            } @empty {
-              <li>{{ 'calendar.empty' | translate }}</li>
-            }
-          </ul>
         } @else {
-          <div class="bs-calendar__grid">
-            <div class="bs-calendar__ruler">
-              <div class="bs-calendar__corner"></div>
-              @for (hour of hours; track hour) {
-                <div class="bs-calendar__hour">{{ hour }}:00</div>
-              }
-          </div>
-          @for (column of columns(); track column.day) {
-            <div class="bs-calendar__column">
-              <div class="bs-calendar__day">{{ column.label }} {{ column.day }}</div>
-              @for (hour of hours; track hour) {
-                <div class="bs-calendar__cell">
-                  @for (event of eventsAt(column.day, hour); track event.id) {
-                    <button
-                      type="button"
-                      class="bs-event"
-                      [style.background]="event.color"
-                      (click)="select(event)"
-                    >
-                      <span class="bs-event__title">{{ event.title }}</span>
-                      <span class="bs-event__time">{{ event.start }}–{{ event.end }}</span>
-                      <span class="bs-event__status">{{ statusText(event) }}</span>
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </div>
-      }
+          <full-calendar #calendar [options]="calendarOptions()" />
+        }
 
       </div>
 
@@ -146,34 +115,39 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
         <p class="bs-calendar__notice">{{ 'calendar.publicNotice' | translate }}</p>
       }
 
-      @if (selected(); as event) {
-        <section class="bs-card bs-calendar__details" [attr.aria-label]="'calendar.detailsAria' | translate">
-          <h2>{{ 'calendar.detailsTitle' | translate }}</h2>
-          <dl>
-            <dt>{{ 'calendar.fields.name' | translate }}</dt>
-            <dd>{{ event.title }}</dd>
-            <dt>{{ 'calendar.fields.day' | translate }}</dt>
-            <dd>{{ event.day }}</dd>
-            <dt>{{ 'calendar.fields.hours' | translate }}</dt>
-            <dd>{{ event.start }}–{{ event.end }}</dd>
-            <dt>{{ 'calendar.fields.size' | translate }}</dt>
-            <dd>{{ event.size }}</dd>
-            <dt>{{ 'calendar.fields.status' | translate }}</dt>
-            <dd>{{ statusText(event) }}</dd>
-            @if (isStaff()) {
-              <dt>{{ 'calendar.staffFields.client' | translate }}</dt>
-              <dd>{{ event.booking.personName }}</dd>
-              <dt>{{ 'calendar.staffFields.email' | translate }}</dt>
-              <dd>{{ event.booking.personEmail }}</dd>
-              <dt>{{ 'calendar.staffFields.phone' | translate }}</dt>
-              <dd>{{ event.booking.personPhone }}</dd>
-            }
-          </dl>
-          <book-space-button variant="secondary" (pressed)="clearSelection()">
-            {{ 'common.close' | translate }}
-          </book-space-button>
-        </section>
-      }
+      <book-space-modal
+        [open]="selected() !== null"
+        [title]="'calendar.detailsTitle' | translate"
+        (closed)="clearSelection()"
+      >
+        @if (selected(); as event) {
+          <div class="bs-calendar__details">
+            <dl>
+              <dt>{{ 'calendar.fields.name' | translate }}</dt>
+              <dd>{{ event.title }}</dd>
+              <dt>{{ 'calendar.fields.day' | translate }}</dt>
+              <dd>{{ event.day }}</dd>
+              <dt>{{ 'calendar.fields.hours' | translate }}</dt>
+              <dd>{{ event.start }}–{{ event.end }}</dd>
+              <dt>{{ 'calendar.fields.size' | translate }}</dt>
+              <dd>{{ event.size }}</dd>
+              <dt>{{ 'calendar.fields.status' | translate }}</dt>
+              <dd>{{ statusText(event) }}</dd>
+              @if (isStaff()) {
+                <dt>{{ 'calendar.staffFields.client' | translate }}</dt>
+                <dd>{{ event.booking.personName }}</dd>
+                <dt>{{ 'calendar.staffFields.email' | translate }}</dt>
+                <dd>{{ event.booking.personEmail }}</dd>
+                <dt>{{ 'calendar.staffFields.phone' | translate }}</dt>
+                <dd>{{ event.booking.personPhone }}</dd>
+              }
+            </dl>
+            <book-space-button variant="secondary" (pressed)="clearSelection()">
+              {{ 'common.close' | translate }}
+            </book-space-button>
+          </div>
+        }
+      </book-space-modal>
     </section>
   `,
   styles: [
@@ -201,46 +175,8 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
       .bs-calendar__body {
         margin-bottom: var(--bs-space-4);
       }
-      .bs-calendar__grid {
-        display: flex;
-        gap: var(--bs-space-2);
+      .bs-calendar__body {
         overflow-x: auto;
-      }
-      .bs-calendar__ruler,
-      .bs-calendar__column {
-        display: flex;
-        flex-direction: column;
-        min-width: 8rem;
-      }
-      .bs-calendar__hour,
-      .bs-calendar__cell {
-        height: 3rem;
-        border-top: 1px solid var(--bs-color-border);
-        font-size: var(--bs-font-size-12);
-      }
-      .bs-calendar__day {
-        font-weight: var(--bs-font-weight-semibold);
-        padding: var(--bs-space-1) 0;
-      }
-      .bs-event {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        width: 100%;
-        border: none;
-        border-radius: var(--bs-radius-sm);
-        padding: var(--bs-space-1);
-        color: var(--bs-color-white);
-        cursor: pointer;
-        text-align: left;
-      }
-      .bs-calendar__list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--bs-space-1);
       }
       .bs-calendar__notice {
         margin-top: var(--bs-space-4);
@@ -248,14 +184,33 @@ import {cityOptions as buildCityOptions, keepSelected} from '../../core/city-opt
         color: var(--bs-color-text-muted);
       }
       .bs-calendar__details {
-        margin-top: var(--bs-space-4);
+        min-width: 0;
+      }
+      .bs-calendar__details dl {
+        display: grid;
+        grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+        gap: var(--bs-space-2) var(--bs-space-4);
+        margin: 0;
+      }
+      .bs-calendar__details dt {
+        font-weight: var(--bs-font-weight-semibold);
+      }
+      .bs-calendar__details dd {
+        min-width: 0;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .bs-calendar__details book-space-button {
+        align-self: flex-start;
       }
     `,
   ],
 })
 export class PublicCalendarComponent {
+  readonly calendar = viewChild<FullCalendarComponent>('calendar');
   private readonly facilitiesApi = inject(FacilitiesApi);
   private readonly bookingsApi = inject(BookingsApi);
+  private readonly language = inject(LanguageStore);
   private readonly session = inject(SessionStore);
   private readonly t = injectTranslate();
 
@@ -265,8 +220,6 @@ export class PublicCalendarComponent {
     {value: 'list', label: this.t('calendar.views.list')},
     {value: 'month', label: this.t('calendar.views.month')},
   ]);
-  readonly hours = gridHours();
-
   readonly view = signal<TCalendarView>('week');
   /** The day the view is centred on; `now` on first render, matching the legacy initial view. */
   readonly anchor = signal(new Date());
@@ -342,17 +295,49 @@ export class PublicCalendarComponent {
     )
   );
 
-  /** The day columns the week and day views render: the week, or the single day. */
-  readonly columns = computed(() =>
-    this.view() === 'day' ? [dayColumn(this.anchor(), this.t)] : weekColumns(this.anchor(), this.t)
-  );
+  readonly calendarOptions = computed<CalendarOptions>(() => ({
+    plugins: [classicThemePlugin, dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
+    initialView: this.fullCalendarView(this.view()),
+    initialDate: this.anchor(),
+    headerToolbar: false,
+    locale: this.language.language() === 'pl' ? plLocale : 'en',
+    timeZone: 'Europe/Warsaw',
+    firstDay: 1,
+    weekends: true,
+    allDaySlot: false,
+    slotMinTime: '06:00:00',
+    slotMaxTime: '24:00:00',
+    dayMaxEvents: true,
+    // A fixed height, not `'auto'`. With `height: 'auto'` the calendar sizes itself from its
+    // content while `dayMaxEvents` measures that content to decide "+N more": each render changes
+    // the height that triggered it, Chrome reports `ResizeObserver loop completed with undelivered
+    // notifications` (FullCalendar's observer calls back synchronously), and Cypress fails every
+    // spec on the page. A fixed height gives the time grid its own scroll area — 18 hours at
+    // 3rem/hour is taller than any viewport — and makes the observation converge.
+    height: 736,
+    events: this.fullCalendarEvents(),
+    eventClass: 'bs-event',
+    datesSet: (arg) => this.onDatesSet(arg),
+    eventClick: (arg) => this.onEventClick(arg),
+    eventContent: (arg) => this.renderEventContent(arg),
+    noEventsContent: this.t('calendar.empty'),
+    dayCellClass: ({isToday}) => (isToday ? 'bs-calendar__today' : ''),
+    views: {
+      timeGridWeek: {titleFormat: {month: 'short', day: 'numeric', year: 'numeric'}},
+      listWeek: {titleFormat: {month: 'short', day: 'numeric', year: 'numeric'}},
+      dayGridMonth: {titleFormat: {month: 'long', year: 'numeric'}},
+    },
+  }));
 
   /** The label for the period on screen: the month name, or the period's first day. */
   readonly periodLabel = computed(() => {
     if (this.view() === 'month') {
       return monthLabel(this.anchor(), this.t);
     }
-    return this.columns()[0].day;
+    if (this.view() === 'day') {
+      return dayColumn(this.anchor(), this.t).day;
+    }
+    return weekColumns(this.anchor(), this.t)[0].day;
   });
 
   onCity(city: string): void {
@@ -365,30 +350,119 @@ export class PublicCalendarComponent {
 
   onView(view: TCalendarView): void {
     this.view.set(view);
+    this.calendar()?.getApi().changeView(this.fullCalendarView(view));
   }
 
   step(direction: 1 | -1): void {
-    this.anchor.set(shiftAnchor(this.view(), this.anchor(), direction));
+    const api = this.calendar()?.getApi();
+    if (api) {
+      if (direction === -1) {
+        api.prev();
+      } else {
+        api.next();
+      }
+    } else {
+      this.anchor.set(shiftAnchor(this.view(), this.anchor(), direction));
+    }
   }
 
   today(): void {
-    this.anchor.set(new Date());
+    const api = this.calendar()?.getApi();
+    if (api) {
+      api.today();
+    } else {
+      this.anchor.set(new Date());
+    }
   }
 
   select(event: ICalendarEvent): void {
     this.selected.set(event);
   }
 
+  statusText(event: ICalendarEvent): string {
+    return statusLabel(event.accepted, event.status, this.t);
+  }
+
   clearSelection(): void {
     this.selected.set(null);
   }
 
-  /** The events that start in `hour` on `day`, for the grid cell. */
-  eventsAt(day: string, hour: number): ICalendarEvent[] {
-    return eventsOnDay(this.events(), day).filter((event) => event.startHour === hour);
+  private fullCalendarView(view: TCalendarView): string {
+    return {
+      week: 'timeGridWeek',
+      day: 'timeGridDay',
+      list: 'listWeek',
+      month: 'dayGridMonth',
+    }[view];
   }
 
-  statusText(event: ICalendarEvent): string {
-    return statusLabel(event.accepted, event.status, this.t);
+  private fullCalendarEvents(): EventInput[] {
+    return this.events().map((event) => ({
+      id: event.id,
+      title: event.title,
+      start: new Date(event.booking.bookedTimes[event.slotIndex].startHours),
+      end: new Date(event.booking.bookedTimes[event.slotIndex].endHours),
+      backgroundColor: event.color,
+      borderColor: event.color,
+      extendedProps: {calendarEvent: event},
+    }));
+  }
+
+  private onDatesSet(arg: DatesSetInfo): void {
+    const view = this.viewFromFullCalendar(arg.view.type);
+    if (view !== this.view()) {
+      this.view.set(view);
+    }
+    const anchor = this.calendar()?.getApi().getDate() ?? arg.view.currentStart;
+    if (anchor.getTime() !== this.anchor().getTime()) {
+      this.anchor.set(anchor);
+    }
+  }
+
+  private viewFromFullCalendar(view: string): TCalendarView {
+    switch (view) {
+      case 'timeGridDay':
+        return 'day';
+      case 'listWeek':
+        return 'list';
+      case 'dayGridMonth':
+        return 'month';
+      default:
+        return 'week';
+    }
+  }
+
+  private onEventClick(arg: EventClickInfo): void {
+    arg.jsEvent.preventDefault();
+    const event = arg.event.extendedProps['calendarEvent'] as ICalendarEvent | undefined;
+    if (event) {
+      this.select(event);
+    }
+  }
+
+  private renderEventContent(arg: EventDisplayInfo): {domNodes: HTMLElement[]} {
+    const event = arg.event.extendedProps['calendarEvent'] as ICalendarEvent;
+    const content = document.createElement('span');
+    content.className = 'bs-calendar__event-content';
+    const title = document.createElement('span');
+    title.textContent = event.title;
+    const time = document.createElement('span');
+    time.textContent = `${event.start}–${event.end}`;
+    const status = document.createElement('span');
+    status.className = 'bs-calendar__event-status';
+    status.setAttribute('aria-label', statusLabel(event.accepted, event.status, this.t));
+    if (event.status === 'DONE') {
+      content.classList.add('bs-calendar__event-content--done');
+      status.textContent = statusLabel(event.accepted, event.status, this.t);
+    } else {
+      content.classList.add('bs-calendar__event-content--default');
+      status.classList.add(
+        'bs-calendar__event-status--corner',
+        event.accepted ? 'bs-calendar__event-status--accepted' : 'bs-calendar__event-status--pending',
+      );
+      status.textContent = event.accepted ? '✓' : '?';
+    }
+    content.append(title, time, status);
+    return {domNodes: [content]};
   }
 }

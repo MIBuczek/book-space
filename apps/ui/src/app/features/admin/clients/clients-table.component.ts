@@ -67,7 +67,7 @@ import type {IClientFormValue, TClientFieldErrors} from './clients-table';
     <section class="bs-page">
       <book-space-page-header [title]="'clients.title'" />
 
-      <div class="bs-clients__controls">
+      <div class="bs-clients__controls bs-card">
         <book-space-input
           [label]="'clients.search' | translate"
           [value]="search()"
@@ -228,11 +228,11 @@ import type {IClientFormValue, TClientFieldErrors} from './clients-table';
         padding: 1rem 0;
       }
       .bs-clients__controls {
-        display: flex;
-        align-items: flex-end;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+        align-items: end;
+        gap: var(--bs-space-4);
+        margin-bottom: var(--bs-space-6);
       }
       .bs-clients__error {
         color: var(--bs-color-danger);

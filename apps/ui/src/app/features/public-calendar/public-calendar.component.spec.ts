@@ -1,6 +1,7 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {LanguageStore} from '@booking/i18n';
 import {IPublicBuilding} from '@models/building.model';
 import {IBooking} from '@models/booking.model';
 import {SessionStore} from '../../core/session.store';
@@ -140,15 +141,14 @@ describe('PublicCalendarComponent', () => {
     );
   });
 
-  it('renders an event for a booking in the grid', async () => {
+  it('renders the FullCalendar time grid and a booking event', async () => {
     const fixture = await render();
     bookingsRequest().flush(page([booking()]));
     await settle(fixture);
 
-    // The grid is inside the card, so the surface is behind the events rather than a border
-    // drawn around a transparent block.
     const body = fixture.nativeElement.querySelector('.bs-card.bs-calendar__body') as HTMLElement;
-    expect(body.querySelector('.bs-calendar__grid')).not.toBeNull();
+    expect(body.querySelector('full-calendar')).not.toBeNull();
+    expect(body.querySelector('.bs-event')).not.toBeNull();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Klub Pływacki');
@@ -177,6 +177,94 @@ describe('PublicCalendarComponent', () => {
     bookingsRequest().flush(page([booking()]));
     await settle(fixture);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Jan Kowalski');
+  });
+
+  it('configures FullCalendar with Warsaw time and an accessible approved status icon', async () => {
+    const fixture = await render();
+    bookingsRequest().flush(page([booking()]));
+    await settle(fixture);
+
+    const eventContent = fixture.nativeElement.querySelector('.bs-calendar__event-content') as HTMLElement;
+    expect(fixture.componentInstance.calendarOptions().timeZone).toBe('Europe/Warsaw');
+    const status = eventContent.querySelector('.bs-calendar__event-status') as HTMLElement;
+    expect(status.textContent).toBe('✓');
+    expect(status.getAttribute('aria-label')).toBe('Zatwierdzona');
+    expect(status.classList).toContain('bs-calendar__event-status--accepted');
+    expect(status.classList).toContain('bs-calendar__event-status--corner');
+    expect(eventContent.classList).toContain('bs-calendar__event-content--default');
+  });
+
+  it('shows an accessible grey question mark for a booking awaiting approval', async () => {
+    const fixture = await render();
+    bookingsRequest().flush(page([booking({accepted: false})]));
+    await settle(fixture);
+
+    const status = fixture.nativeElement.querySelector('.bs-calendar__event-status') as HTMLElement;
+    expect(status.textContent).toBe('?');
+    expect(status.getAttribute('aria-label')).toBe('Oczekująca');
+    expect(status.classList).toContain('bs-calendar__event-status--pending');
+    expect(status.classList).toContain('bs-calendar__event-status--corner');
+  });
+
+  it('marks completed events for light default text and hover styling', async () => {
+    const fixture = await render();
+    bookingsRequest().flush(
+      page([booking({bookedTimes: [{...booking().bookedTimes[0], status: 'DONE'}]})])
+    );
+    await settle(fixture);
+
+    const eventContent = fixture.nativeElement.querySelector('.bs-calendar__event-content') as HTMLElement;
+    expect(eventContent.classList).toContain('bs-calendar__event-content--done');
+  });
+
+  it('synchronizes a FullCalendar view change and styles today cells', async () => {
+    const fixture = await render([]);
+    await settle(fixture);
+
+    const options = fixture.componentInstance.calendarOptions();
+    const dayCellClass = options.dayCellClass as (info: {isToday: boolean}) => string;
+    expect(dayCellClass({isToday: true})).toBe('bs-calendar__today');
+    expect(dayCellClass({isToday: false})).toBe('');
+
+    const preventDefault = jest.fn();
+    options.eventClick?.({
+      jsEvent: {preventDefault},
+      event: {extendedProps: {}},
+    } as never);
+    expect(preventDefault).toHaveBeenCalled();
+    expect(fixture.componentInstance.selected()).toBeNull();
+
+    options.datesSet?.({
+      view: {type: 'listWeek', currentStart: new Date(ANCHOR.getTime() + 7 * 24 * 60 * 60 * 1000)},
+    } as never);
+    expect(fixture.componentInstance.view()).toBe('list');
+    expect(fixture.componentInstance.anchor()).toEqual(
+      new Date(ANCHOR.getTime() + 7 * 24 * 60 * 60 * 1000)
+    );
+    await settle(fixture);
+  });
+
+  it('updates FullCalendar locale when the active language changes', async () => {
+    const fixture = await render();
+    bookingsRequest().flush(page([]));
+    await settle(fixture);
+
+    await TestBed.inject(LanguageStore).set('en');
+
+    expect(fixture.componentInstance.calendarOptions().locale).toBe('en');
+  });
+
+  it('supports stepping and today before the FullCalendar view is mounted', async () => {
+    const fixture = await render([]);
+    const component = fixture.componentInstance;
+    const initialAnchor = component.anchor();
+
+    component.onView('list');
+    component.step(-1);
+    expect(component.anchor().getTime()).toBeLessThan(initialAnchor.getTime());
+
+    component.today();
+    expect(component.anchor()).toBeInstanceOf(Date);
   });
 
   it('resets the facility when the city changes and refetches', async () => {
@@ -242,6 +330,9 @@ describe('PublicCalendarComponent', () => {
     const request = bookingsRequest();
     expect(request.request.params.get('from')).toBe('2026-03-09T23:00:00.000Z');
     expect(request.request.params.get('to')).toBe('2026-03-10T22:59:59.999Z');
+    expect(fixture.nativeElement.querySelector('.bs-calendar__title')?.textContent).toContain(
+      '2026-03-10'
+    );
   });
 
   it('renders the month list with its label', async () => {
@@ -289,9 +380,16 @@ describe('PublicCalendarComponent', () => {
     (fixture.nativeElement.querySelector('.bs-event') as HTMLButtonElement).click();
     await settle(fixture);
 
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Szczegóły rezerwacji');
-    expect(text).toContain('jan@example.com');
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(dialog.textContent).toContain('Szczegóły rezerwacji');
+    expect(dialog.textContent).toContain('2026-03-10');
+    expect(dialog.textContent).toContain('09:00–11:00');
+    expect(dialog.textContent).toContain('1/1');
+    expect(dialog.textContent).toContain('Zatwierdzona');
+    expect(dialog.textContent).toContain('jan@example.com');
   });
 
   it('omits the client fields from the details for a public caller', async () => {
@@ -302,12 +400,15 @@ describe('PublicCalendarComponent', () => {
     (fixture.nativeElement.querySelector('.bs-event') as HTMLButtonElement).click();
     await settle(fixture);
 
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Szczegóły rezerwacji');
-    expect(text).not.toContain('jan@example.com');
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain('Szczegóły rezerwacji');
+    expect(dialog.textContent).not.toContain('Jan Kowalski');
+    expect(dialog.textContent).not.toContain('jan@example.com');
+    expect(dialog.textContent).not.toContain('600100200');
   });
 
-  it('closes the details panel', async () => {
+  it('closes the details modal with its close action and clears the selection', async () => {
     const fixture = await render();
     bookingsRequest().flush(page([booking()]));
     await settle(fixture);
@@ -317,7 +418,24 @@ describe('PublicCalendarComponent', () => {
     buttonByText(fixture, 'Zamknij')?.click();
     await settle(fixture);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+    expect(fixture.componentInstance.selected()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('dialog')?.textContent).not.toContain(
+      'Szczegóły rezerwacji'
+    );
+  });
+
+  it('clears the selected event when the dialog closes with Escape', async () => {
+    const fixture = await render();
+    bookingsRequest().flush(page([booking()]));
+    await settle(fixture);
+    (fixture.nativeElement.querySelector('.bs-event') as HTMLButtonElement).click();
+    await settle(fixture);
+
+    (fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).close();
+    await settle(fixture);
+
+    expect(fixture.componentInstance.selected()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('dialog')?.textContent).not.toContain(
       'Szczegóły rezerwacji'
     );
   });
@@ -351,6 +469,19 @@ describe('PublicCalendarComponent', () => {
     await settle(fixture);
 
     expect(bookingsRequest()).toBeTruthy();
+  });
+
+  it('moves the period backward with FullCalendar navigation', async () => {
+    const fixture = await render();
+    bookingsRequest().flush(page([]));
+    await settle(fixture);
+
+    const initialAnchor = fixture.componentInstance.anchor();
+    fixture.componentInstance.step(-1);
+    await settle(fixture);
+
+    expect(fixture.componentInstance.anchor().getTime()).toBeLessThan(initialAnchor.getTime());
+    bookingsRequest().flush(page([]));
   });
 
   it('returns to the current period', async () => {

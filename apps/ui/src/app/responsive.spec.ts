@@ -48,6 +48,13 @@ describe('layout breakpoints', () => {
     expect(mediaWidths().sort()).toEqual(['1280', '640', '960']);
   });
 
+  it('keeps the Angular root host from widening the document to its content', () => {
+    const app = readFileSync(join(UI_SRC, 'app/app.component.ts'), 'utf8');
+
+    expect(app).toMatch(/:host\s*\{[^}]*display:\s*block;[^}]*min-width:\s*0;/);
+    expect(app).toMatch(/\.bs-app\s*\{[^}]*min-width:\s*0;/);
+  });
+
   it('declares the convention where the rules live, so the next reader finds it', () => {
     expect(STYLES).toContain('Breakpoints (#219) are 640, 960 and 1280 and nothing else');
   });

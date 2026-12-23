@@ -166,12 +166,22 @@ describe('BookingRequestComponent', () => {
     expect(element(fixture).textContent).toContain('Prośba o rezerwację');
   });
 
-  it('restricts the size options to the selected facility', async () => {
+  it('updates the selected size', async () => {
     const fixture = await render();
+
+    fixture.componentInstance.onSize('1/2');
+
+    expect(fixture.componentInstance.size()).toBe('1/2');
+  });
+
+  it('restricts the size options to the selected facility and keeps a valid default', async () => {
+    const fixture = await render();
+    expect(fixture.componentInstance.size()).toBe('1/1');
     setSelect(fixture, 'Obiekt', 'sala-a');
     expect(fixture.componentInstance.sizeSelectOptions().map((option) => option.value)).toEqual([
       '1/2',
     ]);
+    expect(fixture.componentInstance.size()).toBe('1/2');
   });
 
   it('resets the facility when the city changes', async () => {
@@ -337,6 +347,7 @@ describe('BookingRequestComponent', () => {
     expect(request.request.method).toBe('POST');
     const body = request.request.body as IBookingRequest;
     expect(body.place).toEqual({place: 'hala-sportowa', city: 'siechnice'});
+    expect(body.size).toBe('1/1');
     expect(body.bookedTimes).toHaveLength(1);
     expect(body.rodoAcknowledgement).toBe(true);
 

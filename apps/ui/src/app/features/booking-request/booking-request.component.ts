@@ -106,8 +106,8 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
               <book-space-select
                 [label]="'bookingRequest.size' | translate"
                 [options]="sizeSelectOptions()"
-                [value]="value().size"
-                (valueChange)="update({size: $event})"
+                [value]="size()"
+                (valueChange)="onSize($event)"
               />
             }
           </fieldset>
@@ -464,6 +464,16 @@ export class BookingRequestComponent {
     sizeOptions(this.selectedFacility()).map((size) => ({value: size, label: size}))
   );
 
+  /**
+   * The selected size. A `linkedSignal` on the facility's sizes, so the first valid size is
+   * sent even when the visitor leaves the dropdown untouched, and switching to a facility that
+   * does not offer the previous choice resets to its first option.
+   */
+  readonly size = linkedSignal<ISelectOption[], string>({
+    source: () => this.sizeSelectOptions(),
+    computation: (options, previous) => keepSelected(options, previous?.value),
+  });
+
   readonly supportsExtras = computed(() => supportsExtraOptions(this.selectedFacility()));
 
   /** The form errors, but only after the first submit, so typing is not punished. */
@@ -491,6 +501,10 @@ export class BookingRequestComponent {
 
   onFacility(property: string): void {
     this.facilityProperty.set(property);
+  }
+
+  onSize(size: string): void {
+    this.size.set(size);
   }
 
   onType(type: string): void {
@@ -604,7 +618,7 @@ export class BookingRequestComponent {
 
     this.submitting.set(true);
     this.requestsApi
-      .create(buildRequest(this.value(), facility, this.slots(), this.extraOptions()))
+      .create(buildRequest({...this.value(), size: this.size()}, facility, this.slots(), this.extraOptions()))
       .subscribe({
         next: (created: IBookingCreated) => {
           this.submitting.set(false);

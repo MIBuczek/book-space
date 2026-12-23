@@ -27,10 +27,15 @@ import { NavComponent } from './shell/nav.component';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        min-width: 0;
+      }
       .bs-app {
         display: flex;
         flex-direction: column;
         min-height: 100vh;
+        min-width: 0;
       }
       .bs-app__main {
         flex: 1;

@@ -451,16 +451,18 @@ paths:
         must supply both `from` and `to` (a missing bound is
         `422`). Staff receive the full record; a staff request with no period defaults to
         the current academic year (1 August - 31 August), and `all=true` (administrator
-        only) loads every record. The period filters `createdAt`.
+        only) loads every record. The period matches bookings with at least one
+        `bookedTimes.day` inside the inclusive range; it does not filter by booking
+        creation time.
       security: []
       parameters:
         - name: from
           in: query
-          description: Inclusive lower bound of the period, matched against `createdAt`.
+          description: Inclusive lower bound of the period, matched against `bookedTimes.day`.
           schema: {type: string, format: date-time}
         - name: to
           in: query
-          description: Inclusive upper bound of the period, matched against `createdAt`.
+          description: Inclusive upper bound of the period, matched against `bookedTimes.day`.
           schema: {type: string, format: date-time}
         - name: city
           in: query

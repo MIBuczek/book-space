@@ -67,7 +67,7 @@ import {cityOptions as buildCityOptions} from '../../../core/city-options';
     <section class="bs-page">
       <book-space-page-header [title]="'users.title'" />
 
-      <div class="bs-users__controls">
+      <div class="bs-users__controls bs-card">
         <book-space-button variant="primary" (pressed)="openCreate()">
           {{ 'users.add' | translate }}
         </book-space-button>
@@ -210,11 +210,11 @@ import {cityOptions as buildCityOptions} from '../../../core/city-options';
         padding: 1rem 0;
       }
       .bs-users__controls {
-        display: flex;
-        align-items: flex-end;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+        align-items: end;
+        gap: var(--bs-space-4);
+        margin-bottom: var(--bs-space-6);
       }
       .bs-users__error {
         color: var(--bs-color-danger);
