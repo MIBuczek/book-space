@@ -1689,6 +1689,14 @@ every language, so a language can be corrected or added without a rebuild. This 
   the module stays pure and the string is still the active language's. `TranslateService.instant`
   reads the service's signals, so a `computed()` that calls the `TranslateFn` re-runs when the
   language loads; that is why a derived label updates on a switch without a manual subscription.
+- **A column header is a translation key, and only the pipe makes it one.** `TableComponent`
+  renders `{{ column.label | translate }}`, so every tab passes a key (`clients.columns.name`) and
+  a literal still renders unchanged (the pipe returns an unknown key as-is). It rendered
+  `column.label` raw until T048's screenshot pass, so all five registers showed
+  `bookings.columns.nick` to the user — and neither guard could see it: `no-hardcoded-copy` flags
+  literals, not keys, and a row-text assertion never touches the `<th>`. `table.component.spec.ts`
+  now asserts a key renders the catalogue's text, which is the only assertion that fails on a
+  header that is not translated.
 - **`LanguageStore` owns the choice, not the strings.** `set(code)` writes the signal, persists
   to `localStorage` under `book-space.language`, mirrors the code onto `<html lang>` and awaits
   the file load; the translation strings are read through the pipe, which ngx-translate marks

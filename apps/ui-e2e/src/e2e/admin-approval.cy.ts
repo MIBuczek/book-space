@@ -17,40 +17,40 @@ describe('US3 — an administrator approves, resolves and archives a booking', (
   });
 
   it('lists the facility bookings with the conflict counter', () => {
-    bookings.row('E2E Do zatwierdzenia').should('exist');
-    bookings.row('E2E Kalendarz').should('exist');
+    bookings.row('Wynajem sali gimnastycznej').should('exist');
+    bookings.row('Trening koszykówki').should('exist');
     // The counter is administrator-only and present for the selected facility and period.
     bookings.conflictsCounter().should('contain', 'Aktualna liczba konfliktów');
   });
 
   it('approves an unapproved booking and reflects the new state', () => {
     bookings
-      .row('E2E Do zatwierdzenia')
+      .row('Wynajem sali gimnastycznej')
       .within(() => {
         cy.contains('button', 'Zatwierdź').click();
       });
 
     // The approve route answers the updated booking and the table reloads; the row now offers
     // the inverse action, which is the visible proof the stored flag changed.
-    bookings.row('E2E Do zatwierdzenia').within(() => {
+    bookings.row('Wynajem sali gimnastycznej').within(() => {
       cy.contains('button', 'Odwołaj').should('exist');
     });
   });
 
   it('resolves a slot as done with a participant count', () => {
-    bookings.row('E2E Do zatwierdzenia').within(() => {
+    bookings.row('Wynajem sali gimnastycznej').within(() => {
       cy.contains('button', 'Zatwierdź').click();
     });
     // The per-slot controls live in the expanded detail row, which is a second `<tr>` for the
     // same booking rather than a cell of the first. The detail row prints the tenant name
-    // (`Wnioskodawca Testowy`), which is what identifies it here.
+    // (`Anna Nowak`), which is what identifies it here.
     bookings.showDetails().click();
     cy.contains('label.bs-checkbox', 'Pokaż szczegóły rezerwacji')
       .find('input[type=checkbox]')
       .should('be.checked');
 
     const details = () =>
-      cy.contains('.bs-table__details', 'Wnioskodawca Testowy').closest('.bs-table__details');
+      cy.contains('.bs-table__details', 'Anna Nowak').closest('.bs-table__details');
 
     details().within(() => {
       cy.contains('button', 'Rozlicz').click();
@@ -67,12 +67,12 @@ describe('US3 — an administrator approves, resolves and archives a booking', (
   });
 
   it('archives a booking and it leaves the default list', () => {
-    bookings.row('E2E Kalendarz').within(() => {
+    bookings.row('Trening koszykówki').within(() => {
       cy.contains('button', 'Archiwizuj').click();
     });
 
     // The default staff list filters `archive: false`, so the archived row disappears — the
     // visible consequence of the archive route's write.
-    cy.contains('.bs-table tbody tr', 'E2E Kalendarz').should('not.exist');
+    cy.contains('.bs-table tbody tr', 'Trening koszykówki').should('not.exist');
   });
 });
