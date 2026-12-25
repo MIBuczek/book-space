@@ -65,7 +65,7 @@ The facility register, and the user register with the role, city and status of e
 
 | Facilities | Users |
 | --- | --- |
-| <img src="docs/screenshots/07-admin-facilities.png" alt="Facility register: one facility's details"> | <img src="docs/screenshots/08-admin-users.png" alt="User register"> |
+| <img src="docs/screenshots/07-admin-facilities.png" alt="Facility register: one facility's details, its staff and the employee message form"> | <img src="docs/screenshots/08-admin-users.png" alt="User register"> |
 
 The same calendar signed in, with the booking details modal and the staff-only fields, and the same
 bookings list as an *employee* — two tabs instead of six, and no approve action:

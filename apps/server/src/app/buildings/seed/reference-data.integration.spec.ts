@@ -125,7 +125,7 @@ describe('reference data seed', () => {
       sizes: ['1/3', '2/3', '1/1'],
       lighting: false,
       toilets: false,
-      phone: '609 996 064',
+      phone: '600 000 001',
     });
   });
 });

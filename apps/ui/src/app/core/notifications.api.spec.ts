@@ -20,10 +20,10 @@ describe('NotificationsApi', () => {
   it('posts the employee message to the notification route (FR-041)', () => {
     let received: unknown;
     const body = {
-      person: 'Beata Hasiuk',
-      email: 'siechnice.hala@gmail.com',
+      person: 'Piotr Nowak',
+      email: 'siechnice.hala@example.com',
       message: 'Dzień dobry',
-      recipient: 'beata@example.com',
+      recipient: 'piotr@example.com',
     };
 
     api.sendMessage(body).subscribe((value) => (received = value));

@@ -84,7 +84,7 @@ describe('referential integrity over HTTP', () => {
       property: 'hala-sportowa',
       city: 'siechnice',
       sizes: ['1/1', '1/2'],
-      email: 'siechnice.hala@gmail.com',
+      email: 'siechnice.hala@example.com',
       phone: '609996064',
       lighting: false,
       toilets: false,

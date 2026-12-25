@@ -18,7 +18,7 @@ const validPayload = (overrides: Record<string, unknown> = {}) => ({
   property: 'hala-sportowa',
   city: 'siechnice',
   sizes: ['1/1', '1/2'],
-  email: 'siechnice.hala@gmail.com',
+  email: 'siechnice.hala@example.com',
   phone: '609996064',
   street: 'ul. Sportowa 1',
   zipCode: '55-010',
@@ -34,7 +34,7 @@ describe('BuildingDto', () => {
 
   it('accepts the lighting, toilets and employees the contract declares', async () => {
     await expect(
-      validateDto(validPayload({lighting: true, toilets: true, employees: ['Bożena Kaczyńska']})),
+      validateDto(validPayload({lighting: true, toilets: true, employees: ['Anna Kowalska']})),
     ).resolves.toHaveLength(0);
   });
 

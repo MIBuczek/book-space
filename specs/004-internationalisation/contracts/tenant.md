@@ -54,8 +54,10 @@ interface ITenant {
   SISK brand. A tenant may replace them through the seed.
 - The seed keeps its idempotent upsert (`ReferenceDataService`), so a rebranded seed is applied on
   the next `SEED_REFERENCE_DATA=true` run and does not fight an administrator's edits otherwise.
-- The default (no tenant input) is **neutral sample data** with no real address and no
-  `@gmail.com` facility address, so the repository ships no personal data.
+- The default (no tenant input) is **neutral sample data** with no real address and no personal
+  contact details: `@example.com` inboxes, `600 000 00x` numbers and generic staff names, so the
+  repository ships no personal data (#314). `facility-seed.spec.ts` pins the shape and the roster,
+  so a re-transcription from the legacy constant fails instead of silently returning.
 
 ## 5. The deny-list
 

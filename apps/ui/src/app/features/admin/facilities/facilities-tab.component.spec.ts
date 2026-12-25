@@ -16,9 +16,9 @@ const facility = (overrides: Partial<IBuilding> = {}): IBuilding => ({
   sizes: ['1/1', '1/2'],
   lighting: true,
   toilets: false,
-  email: 'siechnice.hala@gmail.com',
-  phone: '609 996 064',
-  employees: ['Bożena Kaczyńska', 'Beata Hasiuk'],
+  email: 'siechnice.hala@example.com',
+  phone: '600 000 001',
+  employees: ['Anna Kowalska', 'Piotr Nowak'],
   ...overrides,
 });
 
@@ -27,7 +27,7 @@ const fitness = facility({
   name: 'Sala fitness',
   property: 'sala-fitness',
   email: 'fitness@example.com',
-  employees: ['Dorota Gąszczak'],
+  employees: ['Katarzyna Wiśniewska'],
 });
 
 const radwanice = facility({
@@ -147,7 +147,7 @@ describe('FacilitiesTabComponent', () => {
     fixture.detectChanges();
 
     expect(element(fixture).textContent).toContain('Hala sportowa');
-    expect(element(fixture).textContent).toContain('siechnice.hala@gmail.com');
+    expect(element(fixture).textContent).toContain('siechnice.hala@example.com');
     expect(element(fixture).textContent).toContain('1/1, 1/2');
     expect(fixture.componentInstance.selectedFacility()?.property).toBe('hala-sportowa');
   });
@@ -192,7 +192,7 @@ describe('FacilitiesTabComponent', () => {
 
     expect(fixture.componentInstance.selectedFacility()?.property).toBe('sala-fitness');
     expect(fixture.componentInstance.form().recipient).toBe('fitness@example.com');
-    expect(fixture.componentInstance.form().person).toBe('Dorota Gąszczak');
+    expect(fixture.componentInstance.form().person).toBe('Katarzyna Wiśniewska');
   });
 
   it('offers the same facility key in another city without confusion', async () => {
@@ -207,8 +207,8 @@ describe('FacilitiesTabComponent', () => {
     const fixture = await render();
 
     const table = element(fixture).querySelector('.bs-facilities__employees') as HTMLElement;
-    expect(table.textContent).toContain('Bożena Kaczyńska');
-    expect(table.textContent).toContain('Beata Hasiuk');
+    expect(table.textContent).toContain('Anna Kowalska');
+    expect(table.textContent).toContain('Piotr Nowak');
   });
 
   it('reports an employee list that is empty', async () => {
@@ -222,23 +222,23 @@ describe('FacilitiesTabComponent', () => {
 
     pressButton(fixture, 'Wiadomość', element(fixture).querySelector('.bs-facilities__employees') as ParentNode);
 
-    expect(fixture.componentInstance.form().person).toBe('Bożena Kaczyńska');
+    expect(fixture.componentInstance.form().person).toBe('Anna Kowalska');
   });
 
   it('sends a message to the employee and reports success', async () => {
     const fixture = await render();
 
-    setText(fixture, 'E-mail', 'beata@example.com');
+    setText(fixture, 'E-mail', 'piotr@example.com');
     setText(fixture, 'Wiadomość', 'Dzień dobry');
     pressButton(fixture, 'Wyślij', messagePanel(fixture));
 
     const request = httpMock.expectOne('/api/notifications/message');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
-      person: 'Bożena Kaczyńska',
-      email: 'siechnice.hala@gmail.com',
+      person: 'Anna Kowalska',
+      email: 'siechnice.hala@example.com',
       message: 'Dzień dobry',
-      recipient: 'beata@example.com',
+      recipient: 'piotr@example.com',
     });
     request.flush({status: 'sent'});
     fixture.detectChanges();

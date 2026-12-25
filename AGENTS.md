@@ -888,6 +888,17 @@ containing `test`.
   through `validateEnv`: `enableImplicitConversion` coerces with `Boolean(value)` and
   `Boolean('false')` is `true`, so a boolean field would turn the seed on whenever the
   variable was present at all (same trap as the query-flag note above).
+- **The reference seed's contacts are synthetic, and a spec keeps them that way (#314).**
+  `facility-seed.ts` carries `@example.com` inboxes, `600 000 00x` numbers and five generic Polish
+  names, because the legacy constant it was transcribed from held five identifiable municipal
+  employees, four personal Gmail inboxes and four mobile numbers. A sample seed that ships someone's
+  mobile number is not sample data, and a screenshot makes it far more visible than a constant does.
+  The shape is kept deliberately — nine digits in the legacy grouping, one inbox per city, the same
+  employee count per facility — so the display and the field widths are still exercised;
+  `facility-seed.spec.ts` asserts the `@example.com` suffix, the phone range and the exact employee
+  roster, so re-transcribing the legacy constant fails instead of quietly returning. **The history
+  still contains the legacy values**: removing them from `HEAD` is not the same as removing them from
+  git, and the decision between a history rewrite and accepting the exposure is the owner's.
 - **`street`/`zipCode` on a facility are optional, and that is deliberate (T012).** Neither
   `spec.md` §4, FR-009 nor the legacy `building-data-const.ts` carries a facility address —
   the only municipal address in the legacy repository is SISK's own office in the footer.
