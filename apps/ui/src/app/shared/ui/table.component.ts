@@ -1,9 +1,11 @@
 import { Component, computed, contentChild, input, TemplateRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { TranslatePipe } from '@ngx-translate/core';
 import { injectTranslate } from '@booking/i18n';
 
 interface ITableColumn {
   key: string;
+  /** A translation key, or text that needs no translation — the header renders it through the pipe. */
   label: string;
 }
 
@@ -29,7 +31,7 @@ interface ITableColumn {
  */
 @Component({
   selector: 'book-space-table',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, TranslatePipe],
   template: `
     <div class="bs-table__scroll">
       <table class="bs-table">
@@ -37,7 +39,7 @@ interface ITableColumn {
         <thead>
           <tr>
             @for (column of columns(); track column.key) {
-              <th scope="col">{{ column.label }}</th>
+              <th scope="col">{{ column.label | translate }}</th>
             }
             @if (rowActions()) {
               <th scope="col">{{ resolvedActionsLabel() }}</th>

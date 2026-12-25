@@ -20,12 +20,12 @@ describe('US1 — a public visitor browses the calendar and requests a booking',
 
     // The accepted fixture is on the calendar; the unaccepted one is not, because the public
     // filter forces `accepted: true` server-side rather than trusting a query parameter.
-    calendar.event('E2E Kalendarz').should('exist');
-    cy.contains('.bs-event', 'E2E Do zatwierdzenia').should('not.exist');
+    calendar.event('Trening koszykówki').should('exist');
+    cy.contains('.bs-event', 'Wynajem sali gimnastycznej').should('not.exist');
 
     // The public notice is shown to an anonymous caller and the tenant's name is not.
     calendar.publicNotice().should('contain', 'zatwierdzone przez administratora');
-    cy.contains('.bs-event', 'Kalendarz Publiczny').should('not.exist');
+    cy.contains('.bs-event', 'Klub Sportowy Odra').should('not.exist');
   });
 
   it('opens the booking request form and refuses to submit without the RODO clause', () => {

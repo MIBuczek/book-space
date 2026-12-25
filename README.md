@@ -1,19 +1,79 @@
 # Book Space
 
-Booking platform for the municipal sports facilities run by Siechnicka Inwestycyjna Spółka
-Komunalna (SISK). The public browse a calendar of accepted bookings and submit requests;
-staff approve them, manage clients and facilities, and export reports.
+<img src="docs/screenshots/01-public-calendar.png" alt="The public calendar showing a week of accepted bookings" width="100%">
 
-This repository is the rewrite of `MIBuczek/sisk-booking-app` (React + Redux + Firebase), an
-Nx monorepo with an Angular UI, a NestJS API and MongoDB. The legacy SPA ran every business
-rule in the browser against a Firebase database that granted any authenticated user write
-access to everything; the rewrite moves those rules behind a typed, tested API.
+A booking platform for municipal sports facilities. Residents browse a calendar of accepted
+bookings and submit a request; the facility's staff approve it, keep the client and facility
+registers, and produce the monthly report a municipality files.
 
-> **The product ships unbranded.** The shipped application carries no tenant's name, address
-> or URL; a deployment supplies its identity through the `TENANT_*` settings (see
-> [Configuration](#configuration)). The SISK references kept here and in `AGENTS.md` and
-> `specs/` are the legacy *provenance* of the rewrite — a deliberate exception, so the origin
-> stays traceable — not the product's identity.
+It is a full rewrite of a legacy React + Redux + Firebase single-page app, where every business
+rule ran in the browser against a database that let any signed-in user write anything. Here the
+rules live behind a typed, tested API — authorisation, booking conflicts, facility sizes, report
+totals — and the UI renders what the API answers. The original app was built for the municipal
+sports facilities run by Siechnicka Inwestycyjna Spółka Komunalna (SISK); the rewrite ships
+unbranded, and a deployment supplies its own identity through the `TENANT_*` settings.
+
+## What it does
+
+**Anyone, without an account**
+
+- Browses a week, day, list or month calendar of accepted bookings, filtered by city and facility,
+  and opens a booking's public details
+- Submits a booking request — facility, size, day, one or more slots, RODO consent — and receives
+  a link that cancels it again
+- Never sees the booking party's name, e-mail or phone: the API redacts them for anonymous callers
+
+**Staff — employee, office, administrator**
+
+- Works the bookings list: city, facility, academic year, search, a conflict counter, slot details
+- Approves, unapproves, archives, resolves a slot, deletes ("rejects") a request — and cannot
+  approve one that overlaps an accepted booking without an explicit administrator override
+- Notifies the applicant of the decision, and messages a facility's employee
+
+**Office and administrator**
+
+- The client register — paged, searchable, deactivated rather than destroyed
+- The facility register — contact details, rentable sizes, lighting, toilets, employees
+- The summary — a per-client, per-month report rendered for print, plus the CSV export
+
+**Administrator only**
+
+- The user register, with the last active administrator protected from deactivation
+- Everything above, plus the approve, archive and "every record" reads
+
+## Screenshots
+
+The picture above is the public calendar: accepted bookings only, with the booking party's
+personal details redacted. The same calendar on a phone, and the request form:
+
+| Phone | Request form |
+| --- | --- |
+| <img src="docs/screenshots/02-public-calendar-mobile.png" alt="Public calendar on a phone, list view"> | <img src="docs/screenshots/03-booking-request.png" alt="Booking request form, filled in"> |
+
+The staff area — a bookings list with the approval, notification, archive, edit and reject actions
+per row, and the client register:
+
+| Bookings | Clients |
+| --- | --- |
+| <img src="docs/screenshots/05-admin-bookings.png" alt="Bookings list as an administrator"> | <img src="docs/screenshots/06-admin-clients.png" alt="Client register"> |
+
+The facility register, and the user register with the role, city and status of every account:
+
+| Facilities | Users |
+| --- | --- |
+| <img src="docs/screenshots/07-admin-facilities.png" alt="Facility register: one facility's details"> | <img src="docs/screenshots/08-admin-users.png" alt="User register"> |
+
+The same calendar signed in, with the booking details modal and the staff-only fields, and the same
+bookings list as an *employee* — two tabs instead of six, and no approve action:
+
+| Signed in: details | Employee's restricted view |
+| --- | --- |
+| <img src="docs/screenshots/09-staff-calendar-modal.png" alt="Booking details modal with client contact details"> | <img src="docs/screenshots/10-employee-tabs.png" alt="The bookings tab as an employee: two tabs, edit and reject only"> |
+
+The interface is Polish by default and English is a runtime language option — one build serves
+both. The screenshots come from a live instance with seeded data; see
+[`docs/screenshots/README.md`](docs/screenshots/README.md) for what each one shows and how they are
+produced.
 
 ## Architecture
 
@@ -35,6 +95,41 @@ Browser ──▶ UI (Angular)  ──/api──▶ API (NestJS) ──▶ Mongo
 In development the Angular dev server proxies `/api` to `http://localhost:3000`. In
 production nginx serves the built assets and proxies `/api` to the API container (see
 [Deployment](#deployment)).
+
+## What is worth a closer look
+
+- **Every rule is enforced by the API.** Conflicts, allowed facility sizes, the approval rules and
+  the report totals are computed server-side and proved by integration tests against a real
+  MongoDB — the UI decides nothing, and a rule that exists only in a component does not exist.
+- **One capability object drives the navigation.** The API resolves what each role may do and
+  returns it on sign-in and on `/auth/me`; the client renders its tabs from that, so a server-side
+  rule reaches the menu without being re-derived in a component. The screenshot of an employee
+  above is that mechanism, not a separate build.
+- **Booking conflicts are pure functions, pinned against the legacy algorithm.** The overlap rule
+  and the cyclical-slot expansion live in shared libraries used by both the API and the booking
+  form, and a spec compares them with an independent transcription of the legacy code over
+  generated cases — including the month-boundary case the legacy rule got wrong.
+- **Authorisation is tested per role, not per decorator.** An unauthenticated write is `401`, the
+  wrong role is `403`, and every administrator-only route is asserted against the office role as
+  well as the employee, because "the decorator is attached" is a weaker claim than "the route
+  answers the right status for each role".
+- **Two tests guard the translations.** A JSON catalogue is runtime data, so nothing fails at
+  compile time when a key is missing: one spec asserts both languages carry exactly the same keys
+  and placeholders, another fails the build on a user-facing literal in a template.
+- **Accessibility is behaviour, not labels.** Dialogs are the native `<dialog>` element, so focus
+  trapping, `Esc` and the inert background come from the browser; navigation marks the current page
+  with `aria-current`; a field's error is tied to its control with `aria-describedby`.
+- **Abuse protection on the two public writes.** A fixed-window rate limit, a honeypot field and an
+  outbound quota per recipient — no CAPTCHA, and every value is a setting with a documented
+  default. Sessions are an `httpOnly` cookie with a CSRF echo, so a script cannot read the token.
+- **Coverage is a ratchet.** 100 % per file on the UI, 80 % on the domain modules, and a per-file
+  glob threshold that fails if one file slips — the thresholds are re-derived whenever a group is
+  added, because Jest silently stops counting the files a group claims.
+
+The decision record for all of this is [`AGENTS.md`](AGENTS.md) — written for the next engineer
+(or agent) who has to change the code, one line per trap that cost a debugging session. The
+specification the work was built from is [`specs/`](specs/): a constitution, a task list, the
+OpenAPI contract and the authorisation matrix.
 
 ## Prerequisites
 

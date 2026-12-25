@@ -42,6 +42,8 @@ const WORKSPACE_ROOT = join(__dirname, '..', '..', '..', '..');
 interface ISeedUser {
   email: string;
   role: 'ADMIN' | 'OFFICE' | 'EMPLOYEE';
+  firstName: string;
+  lastName: string;
   city?: string;
 }
 
@@ -54,9 +56,9 @@ interface ISeedUser {
  * office account has the Summary capability, so its Summary tab is present.
  */
 const USERS: readonly ISeedUser[] = [
-  {email: 'admin@example.com', role: 'ADMIN'},
-  {email: 'office@example.com', role: 'OFFICE', city: 'siechnice'},
-  {email: 'employee@example.com', role: 'EMPLOYEE', city: 'siechnice'},
+  {email: 'admin@example.com', role: 'ADMIN', firstName: 'Marta', lastName: 'Zielińska'},
+  {email: 'office@example.com', role: 'OFFICE', firstName: 'Piotr', lastName: 'Nowak', city: 'siechnice'},
+  {email: 'employee@example.com', role: 'EMPLOYEE', firstName: 'Ewa', lastName: 'Wiśniewska', city: 'siechnice'},
 ];
 
 const PASSWORD_HASH_ROUNDS = 10;
@@ -92,8 +94,8 @@ interface ISeedBooking {
  * default period contains them.
  */
 const BOOKINGS: readonly ISeedBooking[] = [
-  {nick: 'E2E Kalendarz', accepted: true, personName: 'Kalendarz Publiczny', startHour: 10, endHour: 12},
-  {nick: 'E2E Do zatwierdzenia', accepted: false, personName: 'Wnioskodawca Testowy', startHour: 14, endHour: 16},
+  {nick: 'Trening koszykówki', accepted: true, personName: 'Klub Sportowy Odra', startHour: 10, endHour: 12},
+  {nick: 'Wynajem sali gimnastycznej', accepted: false, personName: 'Anna Nowak', startHour: 14, endHour: 16},
 ];
 
 /**
@@ -106,8 +108,8 @@ const BOOKINGS: readonly ISeedBooking[] = [
  */
 const CLIENT = {
   type: 'COMPANY',
-  name: 'E2E Klub',
-  contactPerson: 'E2E Tester',
+  name: 'Klub Sportowy Iskra',
+  contactPerson: 'Marek Wiśniewski',
   phone: '123456789',
   email: 'e2e@example.com',
   city: 'siechnice',
@@ -185,7 +187,7 @@ function bookingDocument(booking: ISeedBooking): Record<string, unknown> {
     place: FACILITY,
     size: '1/1',
     nick: booking.nick,
-    personName: booking.personName ?? 'E2E Tester',
+    personName: booking.personName ?? 'Anna Nowak',
     personEmail: 'e2e@example.com',
     personPhone: '123456789',
     month: day.getMonth(),
@@ -213,10 +215,7 @@ function bookingDocument(booking: ISeedBooking): Record<string, unknown> {
  * seeded world, not about the account-management flow.
  */
 export async function startBackend(): Promise<E2EBackend> {
-  mongo = await MongoMemoryServer.create({
-    binary: {version: MONGO_VERSION},
-    instance: {launchTimeout: 30_000},
-  });
+  mongo = await MongoMemoryServer.create({binary: {version: MONGO_VERSION}});
   const uri = mongo.getUri();
 
   let output = '';
@@ -252,8 +251,8 @@ export async function startBackend(): Promise<E2EBackend> {
   await users.deleteMany({});
   await users.insertMany(
     USERS.map((user) => ({
-      firstName: 'E2E',
-      lastName: user.role,
+      firstName: user.firstName,
+      lastName: user.lastName,
       email: user.email,
       password,
       role: user.role,

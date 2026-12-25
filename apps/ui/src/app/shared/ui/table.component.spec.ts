@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ITableColumn, TableComponent } from './table.component';
-import { provideTestI18n } from '../../../testing/i18n-testing';
+import { provideTestI18n, testTranslate } from '../../../testing/i18n-testing';
 
 @Component({
   imports: [TableComponent],
@@ -85,6 +85,17 @@ describe('TableComponent', () => {
       'Bravo',
     ]);
     expect(fixture.nativeElement.querySelector('caption').textContent).toContain('Bookings');
+  });
+
+  it('renders a translation key as the column header, not the key itself', async () => {
+    // Every tab passes keys (`clients.columns.name`), and a header rendered raw shows the key to
+    // the user — a defect both the copy guard and a row-text assertion are blind to.
+    const fixture = await create();
+    fixture.componentInstance.columns = [{ key: '_id', label: 'clients.columns.name' }];
+    fixture.detectChanges();
+    const header = fixture.nativeElement.querySelector('thead th') as HTMLElement;
+
+    expect(header.textContent?.trim()).toBe(testTranslate()('clients.columns.name'));
   });
 
   it('renders the empty message spanning every column', async () => {
