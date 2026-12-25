@@ -2,16 +2,15 @@
 
 <img src="docs/hero.png" alt="Book Space: the administrator's bookings list, an employee's restricted view and the public calendar on a phone" width="100%">
 
-A booking platform for municipal sports facilities. Residents browse a calendar of accepted
-bookings and submit a request; the facility's staff approve it, keep the client and facility
-registers, and produce the monthly report a municipality files.
+Booking software for municipal sports facilities. Residents see a live calendar of accepted
+bookings and send a request in under a minute; staff approve it with automatic conflict detection, so
+no court is ever promised twice; the office keeps the client and facility registers and produces the
+monthly report a municipality files.
 
-It is a full rewrite of a legacy React + Redux + Firebase single-page app, where every business
-rule ran in the browser against a database that let any signed-in user write anything. Here the
-rules live behind a typed, tested API — authorisation, booking conflicts, facility sizes, report
-totals — and the UI renders what the API answers. The original app was built for the municipal
-sports facilities run by Siechnicka Inwestycyjna Spółka Komunalna (SISK); the rewrite ships
-unbranded, and a deployment supplies its own identity through the `TENANT_*` settings.
+Underneath it is one Nx monorepo: an Angular 22 UI, a NestJS 11 API and MongoDB. Every rule lives in
+the API — who may approve, which slots clash, which sizes a facility rents, what a report totals —
+and the UI renders what the API answers. Nothing but a capability flag separates the visitor's
+calendar, the employee's two-tab workspace and the administrator's six.
 
 ## What it does
 
@@ -763,6 +762,16 @@ DNS control wants.
   metadata, e.g. `1.0.0+63`. `tools/generate-version.js` stamps the count at build time;
   `libs/version` exposes it. There are no release tags — the build number _is_ the version, so
   a deployed bundle identifies the commit it came from.
+
+## Background
+
+Book Space was built for the municipal sports facilities in Siechnice, Poland. It replaced a React +
+Redux + Firebase single-page app in which every business rule ran in the browser, against a database
+that let any signed-in user write anything — which is why rules that used to be client-side are now
+the API's job here, and why each of them is proved by an integration test against a real MongoDB.
+
+The product ships unbranded: a deployment supplies its own name, contact details and links through
+the `TENANT_*` settings, and the screenshots above come from a local instance carrying sample data.
 
 ## Layout
 
