@@ -2000,6 +2000,22 @@ infrastructure is `infra/bicep/` and the release is `.github/workflows/release.y
   `app-service.bicep` gives the slot its own `appsettings` resource with the base settings only,
   so a slot without them swaps an API into production that boots with no `DB_URI`.
 
+## The README and its artwork
+
+- **The banner is composed, not captured.** `docs/hero.png` is `docs/screenshots/hero.html` rendered
+  in a headless Chromium — the page places three real screenshots (`02`, `05`, `10`) in CSS device
+  frames and draws the copy beside them. Changing one of those three means re-rendering the banner,
+  or the banner and the gallery disagree about what the product looks like. The page needs nothing
+  installed: it opens in a browser, and the CSS frames are the whole "mockup".
+- **The three statistics in it are claims, and they rot.** `2,477 tests`, `99.9%`, `100%` were
+  recounted on 2026-12-25 (`nx run-many -t test --configuration=ci --skip-nx-cache
+  --output-style=stream | grep 'Tests:'`; `coverage/apps/server/coverage-summary.json`). A banner
+  that overstates a number is worse than a banner with no numbers, so recount rather than assume
+  when the suites move. `docs/screenshots/README.md` records the same, next to the artwork.
+- **`docs/social-preview.png` is the same render at 1200×630.** GitHub's social preview is uploaded
+  through the repository settings, not the API, so the file lives here for whoever sets it — and for
+  a post that needs 1.91:1 rather than the README's 1.905:1.
+
 ## Logging
 
 `LoggingModule` is registered once in `AppModule` and applies to every route, so a new

@@ -1,6 +1,6 @@
 # Book Space
 
-<img src="docs/screenshots/01-public-calendar.png" alt="The public calendar showing a week of accepted bookings" width="100%">
+<img src="docs/hero.png" alt="Book Space: the administrator's bookings list, an employee's restricted view and the public calendar on a phone" width="100%">
 
 A booking platform for municipal sports facilities. Residents browse a calendar of accepted
 bookings and submit a request; the facility's staff approve it, keep the client and facility
@@ -41,14 +41,19 @@ unbranded, and a deployment supplies its own identity through the `TENANT_*` set
 - The user register, with the last active administrator protected from deactivation
 - Everything above, plus the approve, archive and "every record" reads
 
-## Screenshots
+## What it looks like
 
-The picture above is the public calendar: accepted bookings only, with the booking party's
-personal details redacted. The same calendar on a phone, and the request form:
+The banner is one build seen three ways: the administrator's bookings list with the approve,
+notify, archive, edit and reject actions on every row; the same list as an *employee*, who gets two
+tabs instead of six and no approve action; and the public calendar on a phone, where only accepted
+bookings appear and the booking party's name, e-mail and phone are redacted by the API.
 
-| Phone | Request form |
-| --- | --- |
-| <img src="docs/screenshots/02-public-calendar-mobile.png" alt="Public calendar on a phone, list view"> | <img src="docs/screenshots/03-booking-request.png" alt="Booking request form, filled in"> |
+The rest of the surface — the public calendar, the same calendar on a phone, and the request form
+a resident fills in:
+
+| Calendar | Phone | Request form |
+| --- | --- | --- |
+| <img src="docs/screenshots/01-public-calendar.png" alt="The public calendar: a week of accepted bookings, anonymous"> | <img src="docs/screenshots/02-public-calendar-mobile.png" alt="Public calendar on a phone, list view"> | <img src="docs/screenshots/03-booking-request.png" alt="Booking request form, filled in"> |
 
 The staff area — a bookings list with the approval, notification, archive, edit and reject actions
 per row, and the client register:
@@ -71,7 +76,7 @@ bookings list as an *employee* — two tabs instead of six, and no approve actio
 | <img src="docs/screenshots/09-staff-calendar-modal.png" alt="Booking details modal with client contact details"> | <img src="docs/screenshots/10-employee-tabs.png" alt="The bookings tab as an employee: two tabs, edit and reject only"> |
 
 The interface is Polish by default and English is a runtime language option — one build serves
-both. The screenshots come from a live instance with seeded data; see
+both, so the screenshots are Polish throughout. The screenshots come from a live instance with seeded data; see
 [`docs/screenshots/README.md`](docs/screenshots/README.md) for what each one shows and how they are
 produced.
 
