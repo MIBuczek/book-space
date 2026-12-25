@@ -25,7 +25,10 @@ interface IBootstrapTestContext {
 const TEST_DB_NAME = 'book_space_bootstrap';
 
 const createBootstrapTestContext = async (): Promise<IBootstrapTestContext> => {
-  const mongo = await MongoMemoryServer.create({binary: {version: MONGO_MEMORY_SERVER_VERSION}});
+  const mongo = await MongoMemoryServer.create({
+    binary: {version: MONGO_MEMORY_SERVER_VERSION},
+    instance: {launchTimeout: 30_000},
+  });
   const uri = mongo.getUri(TEST_DB_NAME);
 
   const connection = await mongoose

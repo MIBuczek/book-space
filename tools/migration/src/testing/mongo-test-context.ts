@@ -30,7 +30,10 @@ interface IMigrationTestContext {
 const TEST_DB_NAME = 'book_space_migration';
 
 const createMigrationTestContext = async (): Promise<IMigrationTestContext> => {
-  const mongo = await MongoMemoryServer.create({binary: {version: MONGO_MEMORY_SERVER_VERSION}});
+  const mongo = await MongoMemoryServer.create({
+    binary: {version: MONGO_MEMORY_SERVER_VERSION},
+    instance: {launchTimeout: 30_000},
+  });
   // The database name is part of the URI the spec passes to `run`, so the migration writes to
   // the same database the assertions read. Without it `getUri()` yields a URI with no database
   // and both sides silently use `test` and `book_space_migration` respectively — the writes

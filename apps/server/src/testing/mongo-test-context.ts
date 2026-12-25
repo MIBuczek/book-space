@@ -45,6 +45,7 @@ const TEST_JWT_SECRET = 'integration-test-secret-value-32-chars-min';
 export async function createMongoTestContext(): Promise<MongoTestContext> {
   const mongo = await MongoMemoryServer.create({
     binary: {version: MONGO_MEMORY_SERVER_VERSION},
+    instance: {launchTimeout: 30_000},
   });
   const uri = mongo.getUri();
 

@@ -213,7 +213,10 @@ function bookingDocument(booking: ISeedBooking): Record<string, unknown> {
  * seeded world, not about the account-management flow.
  */
 export async function startBackend(): Promise<E2EBackend> {
-  mongo = await MongoMemoryServer.create({binary: {version: MONGO_VERSION}});
+  mongo = await MongoMemoryServer.create({
+    binary: {version: MONGO_VERSION},
+    instance: {launchTimeout: 30_000},
+  });
   const uri = mongo.getUri();
 
   let output = '';

@@ -25,7 +25,10 @@ interface IDemoTestContext {
 const TEST_DB_NAME = 'book_space_demo';
 
 const createDemoTestContext = async (): Promise<IDemoTestContext> => {
-  const mongo = await MongoMemoryServer.create({binary: {version: MONGO_MEMORY_SERVER_VERSION}});
+  const mongo = await MongoMemoryServer.create({
+    binary: {version: MONGO_MEMORY_SERVER_VERSION},
+    instance: {launchTimeout: 30_000},
+  });
   const uri = mongo.getUri(TEST_DB_NAME);
 
   const connection = await mongoose

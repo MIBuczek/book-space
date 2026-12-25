@@ -46,7 +46,7 @@ const DEFAULT_RETENTION_MONTHS = 11;
  */
 const retentionCutoff = (now: Date, months: number): Date => {
   const cutoff = new Date(now.getTime());
-  cutoff.setMonth(cutoff.getMonth() - months);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
   return cutoff;
 };
 
