@@ -29,7 +29,10 @@ interface IEnsureTestContext {
 const DB_NAME = 'book_space_ensure_collections';
 
 const createEnsureTestContext = async (): Promise<IEnsureTestContext> => {
-  const mongo = await MongoMemoryServer.create({binary: {version: MONGO_MEMORY_SERVER_VERSION}});
+  const mongo = await MongoMemoryServer.create({
+    binary: {version: MONGO_MEMORY_SERVER_VERSION},
+    instance: {launchTimeout: 30_000},
+  });
   const uri = mongo.getUri(DB_NAME);
   const connection = await openConnection(uri, {dbName: DB_NAME, runtimeAdapters: {os}});
 

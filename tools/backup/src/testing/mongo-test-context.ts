@@ -32,7 +32,10 @@ const SOURCE_DB_NAME = 'book_space_backup_source';
 const TARGET_DB_NAME = 'book_space_backup_target';
 
 const createBackupTestContext = async (): Promise<IBackupTestContext> => {
-  const mongo = await MongoMemoryServer.create({binary: {version: MONGO_MEMORY_SERVER_VERSION}});
+  const mongo = await MongoMemoryServer.create({
+    binary: {version: MONGO_MEMORY_SERVER_VERSION},
+    instance: {launchTimeout: 30_000},
+  });
   const sourceUri = mongo.getUri(SOURCE_DB_NAME);
   const targetUri = mongo.getUri(TARGET_DB_NAME);
 

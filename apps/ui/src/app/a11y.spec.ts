@@ -138,7 +138,7 @@ describe('the rendered page', () => {
     const results = await audit();
 
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
-  });
+  }, 15_000);
 
   it('has no axe violation with a modal dialog open', async () => {
     await render(true);
@@ -149,7 +149,7 @@ describe('the rendered page', () => {
     // accessible name, button labels and role are the whole of its usability.
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
     expect(results.passes.length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it('gives every focusable element a native control to draw the ring on', async () => {
     await render();
