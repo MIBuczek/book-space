@@ -10,11 +10,11 @@ const fullBuilding = () => ({
   sizes: ['1/1', '1/2'],
   lighting: false,
   toilets: false,
-  email: 'siechnice.hala@gmail.com',
+  email: 'siechnice.hala@example.com',
   phone: '609996064',
   street: 'ul. Sportowa 1',
   zipCode: '55-010',
-  employees: ['Bożena Kaczyńska'],
+  employees: ['Anna Kowalska'],
 });
 
 describe('serializePublicBuilding', () => {

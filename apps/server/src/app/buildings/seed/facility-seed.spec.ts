@@ -1,6 +1,15 @@
 import {SIZES} from '@models/building.model';
 import {FACILITY_SEED, CITY_SEED} from './facility-seed';
 
+/** The invented staff the sample facilities carry; a real name here is the #314 defect. */
+const SAMPLE_EMPLOYEES = [
+  'Anna Kowalska',
+  'Piotr Nowak',
+  'Katarzyna Wiśniewska',
+  'Tomasz Lewandowski',
+  'Ewa Zielińska',
+];
+
 /**
  * Guards the transcription of `spec.md` §4 (research.md R6). The seed is reference data:
  * a typo in a size or a duplicated `{city, property}` pair is not caught by the schema
@@ -47,12 +56,22 @@ describe('facility seed data', () => {
     expect(withOptions[0].toilets).toBe(true);
   });
 
-  it('carries a contact e-mail and phone for every facility', () => {
+  it('carries a synthetic contact e-mail and phone for every facility', () => {
     for (const facility of FACILITY_SEED) {
-      expect(facility.email).toMatch(/^[^@\s]+@[^@\s]+$/);
-      // The legacy constant groups the digits as `609 996 064`; that spacing is
-      // preserved rather than normalised, so the check allows it.
-      expect(facility.phone).toMatch(/^\d{3} ?\d{3} ?\d{3}$/);
+      // `example.com` is reserved for documentation (RFC 2606), so a seeded inbox cannot reach a
+      // person. The legacy register's Gmail addresses could, which is what #314 removed.
+      expect(facility.email).toMatch(/^[^@\s]+@example\.com$/);
+      // Nine digits in the legacy grouping, so the display path is still exercised, from the
+      // sample's own range rather than a transcribed mobile number.
+      expect(facility.phone).toMatch(/^600 000 00\d$/);
+    }
+  });
+
+  it('names only the sample roster as employees', () => {
+    const used = [...new Set(FACILITY_SEED.flatMap((facility) => facility.employees))].sort();
+    expect(used).toEqual([...SAMPLE_EMPLOYEES].sort());
+    for (const facility of FACILITY_SEED) {
+      expect(facility.employees.length).toBeGreaterThan(0);
     }
   });
 });

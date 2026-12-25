@@ -26,13 +26,13 @@ describe('facility identity over HTTP', () => {
     property: 'hala-sportowa',
     city: 'siechnice',
     sizes: ['1/1', '1/2'],
-    email: 'siechnice.hala@gmail.com',
+    email: 'siechnice.hala@example.com',
     phone: '609996064',
     street: 'ul. Sportowa 1',
     zipCode: '55-010',
     lighting: false,
     toilets: false,
-    employees: ['Bożena Kaczyńska'],
+    employees: ['Anna Kowalska'],
     ...overrides,
   });
 
@@ -142,9 +142,9 @@ describe('facility identity over HTTP', () => {
       // and a property assertion would not see it.
       const text = await response.text();
 
-      expect(text).not.toContain('siechnice.hala@gmail.com');
+      expect(text).not.toContain('siechnice.hala@example.com');
       expect(text).not.toContain('609996064');
-      expect(text).not.toContain('Bożena Kaczyńska');
+      expect(text).not.toContain('Anna Kowalska');
       expect(text).not.toContain('55-010');
     });
 
@@ -157,8 +157,8 @@ describe('facility identity over HTTP', () => {
 
       expect(response.status).toBe(200);
       const body = (await response.json()) as Array<Record<string, unknown>>;
-      expect(body[0]).toMatchObject({email: 'siechnice.hala@gmail.com'});
-      expect(body[0].employees).toEqual(['Bożena Kaczyńska']);
+      expect(body[0]).toMatchObject({email: 'siechnice.hala@example.com'});
+      expect(body[0].employees).toEqual(['Anna Kowalska']);
     });
 
     it('refuses an invalid token rather than downgrading it to anonymous', async () => {

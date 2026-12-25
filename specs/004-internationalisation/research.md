@@ -139,7 +139,7 @@ decision 3). The two are different audiences and are treated differently on purp
 | Location | Value | Disposition |
 |----------|-------|-------------|
 | `libs/copy/src/lib/copy.ts` | "Strona SISK", the meta line, `biuro@sisk-siechnice.pl`, `www.sisk-siechnice.pl`, the privacy URL, the contact-form clause PDF | → `TENANT_*` config, neutral defaults |
-| `apps/server/src/app/buildings/seed/facility-seed.ts` | `siechnice.hala@gmail.com` and the city/facility names | → tenant seed / neutral sample |
+| `apps/server/src/app/buildings/seed/facility-seed.ts` | the legacy contacts (`siechnice.hala@gmail.com`, staff mobile numbers, staff names) and the city/facility names | names kept as sample data; **contacts replaced with synthetic values (#314)** |
 | `apps/server/src/app/reporting/deny-list.ts` | `mkulakowski@umsiechnice.pl` | → empty default |
 | `apps/server/src/app/notification/templates/templates.ts` | "SISK Siechnice" signature | → `TENANT_NAME` |
 | `apps/server/src/app/config/env.validation.ts` | `SISK_CONTACT_EMAIL` | → `TENANT_STAFF_EMAIL` |

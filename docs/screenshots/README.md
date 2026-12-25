@@ -12,7 +12,7 @@ built NestJS bundle and the production Angular bundle.
 | `04-sign-in.png` | `/sign-in` | — | The sign-in form |
 | `05-admin-bookings.png` | `/admin/bookings` | administrator | The bookings list with every per-row action |
 | `06-admin-clients.png` | `/admin/clients` | administrator | The client register with search, status and paging |
-| `07-admin-facilities.png` | `/admin/facilities` | administrator | One facility's details |
+| `07-admin-facilities.png` | `/admin/facilities` | administrator | One facility's details, its staff and the employee message form |
 | `08-admin-users.png` | `/admin/users` | administrator | The user register with role, city and status |
 | `09-staff-calendar-modal.png` | `/` | administrator | Booking details with the staff-only contact fields |
 | `10-employee-tabs.png` | `/admin/bookings` | employee | The same list with two tabs and no approve action |
@@ -38,9 +38,10 @@ Two things in it are claims, so re-check them when they move:
 
 The data is synthetic: bookings named for clubs and schools, clients with `@example.com`
 addresses, and accounts `admin@example.com`, `office@example.com` and `employee@example.com`. The
-facilities and their employees come from the reference seed (`apps/server/src/app/buildings/seed/`),
-which carries the legacy register — the facility shot is cropped above the employee list for that
-reason.
+facilities and their staff come from the reference seed
+(`apps/server/src/app/buildings/seed/`), whose contact details and staff names are synthetic too
+(`@example.com` inboxes, `600 000 00x` numbers, generic Polish names, #314) — so the facility shot
+shows the whole page, employee list included, rather than cropping above it.
 
 ## Reproducing
 

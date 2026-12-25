@@ -28,9 +28,9 @@ const facility = (overrides: Partial<IBuilding> = {}): IBuilding => ({
   sizes: ['1/1', '1/2'],
   lighting: true,
   toilets: false,
-  email: 'siechnice.hala@gmail.com',
-  phone: '609 996 064',
-  employees: ['Bożena Kaczyńska', 'Beata Hasiuk'],
+  email: 'siechnice.hala@example.com',
+  phone: '600 000 001',
+  employees: ['Anna Kowalska', 'Piotr Nowak'],
   ...overrides,
 });
 
@@ -51,8 +51,8 @@ describe('facilities tab logic', () => {
       expect(facilityDetails(facility(), t)).toEqual([
         {label: 'Miejscowość', value: 'Siechnice'},
         {label: 'Nazwa obiektu', value: 'Hala sportowa'},
-        {label: 'Telefon kontaktowy', value: '609 996 064'},
-        {label: 'E-mail', value: 'siechnice.hala@gmail.com'},
+        {label: 'Telefon kontaktowy', value: '600 000 001'},
+        {label: 'E-mail', value: 'siechnice.hala@example.com'},
         {label: 'Powierzchnie', value: '1/1, 1/2'},
         {label: 'Oświetlenie', value: 'Tak'},
         {label: 'Toalety', value: 'Nie'},
@@ -79,8 +79,8 @@ describe('facilities tab logic', () => {
 
     it('offers each employee as a value/label pair in the stored order', () => {
       expect(employeeOptions(facility())).toEqual([
-        {value: 'Bożena Kaczyńska', label: 'Bożena Kaczyńska'},
-        {value: 'Beata Hasiuk', label: 'Beata Hasiuk'},
+        {value: 'Anna Kowalska', label: 'Anna Kowalska'},
+        {value: 'Piotr Nowak', label: 'Piotr Nowak'},
       ]);
     });
   });
@@ -88,8 +88,8 @@ describe('facilities tab logic', () => {
   describe('emptyEmployeeMessage', () => {
     it('pre-fills the facility address and the first employee', () => {
       expect(emptyEmployeeMessage(facility())).toEqual({
-        person: 'Bożena Kaczyńska',
-        recipient: 'siechnice.hala@gmail.com',
+        person: 'Anna Kowalska',
+        recipient: 'siechnice.hala@example.com',
         message: '',
       });
     });
@@ -100,7 +100,7 @@ describe('facilities tab logic', () => {
   });
 
   describe('validateEmployeeMessage', () => {
-    const valid = {person: 'Beata Hasiuk', recipient: 'beata@example.com', message: 'Dzień dobry'};
+    const valid = {person: 'Piotr Nowak', recipient: 'piotr@example.com', message: 'Dzień dobry'};
 
     it('accepts a complete message', () => {
       expect(validateEmployeeMessage(valid, t)).toEqual({});
@@ -134,14 +134,14 @@ describe('facilities tab logic', () => {
     it('sends the facility address as the sender and the employee as the recipient (FR-041)', () => {
       expect(
         buildMessageRequest(
-          {person: 'Beata Hasiuk', recipient: 'beata@example.com', message: 'Dzień dobry'},
+          {person: 'Piotr Nowak', recipient: 'piotr@example.com', message: 'Dzień dobry'},
           facility()
         )
       ).toEqual({
-        person: 'Beata Hasiuk',
-        email: 'siechnice.hala@gmail.com',
+        person: 'Piotr Nowak',
+        email: 'siechnice.hala@example.com',
         message: 'Dzień dobry',
-        recipient: 'beata@example.com',
+        recipient: 'piotr@example.com',
       });
     });
 
@@ -170,7 +170,7 @@ describe('facilities tab logic', () => {
       property: 'hala-sportowa',
       city: 'siechnice',
       email: 'hala@example.com',
-      phone: '609 996 064',
+      phone: '600 000 001',
       street: '',
       zipCode: '',
       sizes: ['1/1', '1/2'],
@@ -205,14 +205,14 @@ describe('facilities tab logic', () => {
           name: 'Hala sportowa',
           property: 'hala-sportowa',
           city: 'siechnice',
-          email: 'siechnice.hala@gmail.com',
-          phone: '609 996 064',
+          email: 'siechnice.hala@example.com',
+          phone: '600 000 001',
           street: 'ul. Sienkiewicza 1',
           zipCode: '55-010',
           sizes: ['1/1', '1/2'],
           lighting: true,
           toilets: false,
-          employees: 'Bożena Kaczyńska\nBeata Hasiuk',
+          employees: 'Anna Kowalska\nPiotr Nowak',
           active: true,
         });
       });
@@ -296,7 +296,7 @@ describe('facilities tab logic', () => {
           property: 'hala-sportowa',
           city: 'siechnice',
           email: 'hala@example.com',
-          phone: '609 996 064',
+          phone: '600 000 001',
           sizes: ['1/1', '1/2'],
           lighting: true,
           toilets: false,
