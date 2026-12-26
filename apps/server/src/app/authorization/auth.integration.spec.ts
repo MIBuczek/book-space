@@ -456,6 +456,7 @@ describe('the auth module over HTTP', () => {
         canSeeClientsTab: false,
         canSeeFacilitiesTab: false,
         canSeeSummaryTab: false,
+        canReadAllBookings: false,
         canApproveBookings: false,
         canArchiveBookings: false,
         canFilterUnapproved: false,

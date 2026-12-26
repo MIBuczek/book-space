@@ -1112,6 +1112,7 @@ components:
         - canSeeClientsTab
         - canSeeFacilitiesTab
         - canSeeSummaryTab
+        - canReadAllBookings
         - canApproveBookings
         - canArchiveBookings
         - canFilterUnapproved
@@ -1127,6 +1128,9 @@ components:
         canSeeSummaryTab:
           type: boolean
           description: 'Office or administrator.'
+        canReadAllBookings:
+          type: boolean
+          description: 'Administrator only: GET /bookings may carry all=true (#312).'
         canApproveBookings: {type: boolean}
         canArchiveBookings: {type: boolean}
         canFilterUnapproved: {type: boolean, description: 'The "awaiting approval" filter.'}

@@ -214,6 +214,34 @@ describe('BookingsTableComponent', () => {
     fixture.detectChanges();
   });
 
+  it('loads a bounded period for an employee, never an all read', async () => {
+    session.set(employeeUser());
+    const fixture = TestBed.createComponent(BookingsTableComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/buildings').flush(FACILITIES);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    // "Od początku" is not offered, and the "from the beginning" selection the control would
+    // otherwise default to is coerced to the current academic year, so the list request
+    // carries `from`/`to` and no `all`.
+    const options = fixture.componentInstance.periodSelectOptions();
+    expect(options.some((option) => option.value === 'all')).toBe(false);
+    expect(fixture.componentInstance.period()).toBe('all');
+    expect(fixture.componentInstance.effectivePeriod()).toBe(options[0].value);
+    expect(fixture.componentInstance.effectivePeriod()).not.toBe('all');
+
+    const request = listRequest();
+    // The failure #312 named is `all=true`; a bounded read may still carry `all=false`, the
+    // same serialisation an explicit year selection produces.
+    expect(request.request.params.get('all')).not.toBe('true');
+    expect(request.request.params.get('from')).not.toBeNull();
+    expect(request.request.params.get('to')).not.toBeNull();
+    request.flush(page([booking()]));
+    await Promise.resolve();
+    fixture.detectChanges();
+  });
+
   it('resets the facility and reloads when the city changes', async () => {
     const fixture = await render();
     setSelect(fixture, 'Miasto', 'radwanice');

@@ -10,6 +10,7 @@ import {
   START_HOURS,
   STATUS_LABELS,
   buildSlot,
+  coercePeriod,
   conflictLabel,
   hasConflict,
   isResolved,
@@ -77,6 +78,35 @@ describe('periodOptions', () => {
 
     expect(first.value).toBe(FROM_THE_BEGINNING);
     expect(first.startYear).toBeNull();
+  });
+
+  it('omits "from the beginning" for a caller who may not read every record', () => {
+    const options = periodOptions(new Date('2026-09-15T12:00:00+02:00'), t, 2024, false);
+
+    expect(options[0].label).toBe('2026/2027');
+    expect(options.some((option) => option.value === FROM_THE_BEGINNING)).toBe(false);
+  });
+
+  it('defaults the first season when no bounds are given', () => {
+    const options = periodOptions(new Date('2026-09-15T12:00:00+02:00'), t);
+
+    expect(options[options.length - 1].label).toBe('2022/2023');
+  });
+});
+
+describe('coercePeriod', () => {
+  const now = new Date('2026-09-15T12:00:00+02:00');
+
+  it('keeps "from the beginning" for a caller who may read every record', () => {
+    expect(coercePeriod(FROM_THE_BEGINNING, true, now)).toBe(FROM_THE_BEGINNING);
+  });
+
+  it('defaults a caller without the capability to the current academic year', () => {
+    expect(coercePeriod(FROM_THE_BEGINNING, false, now)).toBe('2026');
+  });
+
+  it('leaves an explicit year selection untouched for a locked-down caller', () => {
+    expect(coercePeriod('2025', false, now)).toBe('2025');
   });
 });
 

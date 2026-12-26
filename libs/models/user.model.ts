@@ -41,6 +41,8 @@ interface IUserCapabilities {
   canSeeFacilitiesTab: boolean;
   /** Office or administrator. */
   canSeeSummaryTab: boolean;
+  /** Administrator only: `GET /bookings` may carry `all=true`. */
+  canReadAllBookings: boolean;
   canApproveBookings: boolean;
   canArchiveBookings: boolean;
   /** The "show bookings awaiting approval" filter. */
