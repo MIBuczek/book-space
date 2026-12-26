@@ -39,7 +39,7 @@ let nextModalId = 0;
     `
       .bs-modal {
         border: none;
-        border-radius: var(--bs-radius-md);
+        border-radius: var(--bs-radius-lg);
         padding: var(--bs-space-6);
         /* max-width alone does not shrink a <dialog>: its default width is fit-content,
            so a long label pushed it past a 360px viewport and the page scrolled instead. */

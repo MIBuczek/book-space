@@ -468,6 +468,13 @@ at a hardcoded production URL.
 Built once in `apps/ui/src/app/shared`, then used everywhere. No feature reimplements a
 control: button, input, select, checkbox, table, modal, pagination, date picker.
 
+Styling is informed by Material 3 but is **not** Angular Material and has no second token
+system (003 #304): the keep/adapt/defer matrix and the motion guard are
+`specs/005-material-3-evolution/`. The adopted patterns — the 4/8/12 radius map, the state
+layers on sidebar links and admin tabs, the `--bs-motion-*` feedback tokens and the global
+`prefers-reduced-motion` kill-switch — are applied *through* the shared kit, so every screen
+inherits them and none carries its own copy in `_tokens.scss` or a component `styles` block.
+
 Each is standalone (the default), relies on the default OnPush strategy, uses
 `input()`/`output()`, and is covered by a spec.
 
@@ -497,7 +504,8 @@ bottom border that becomes `--bs-color-primary` when current, and the list is pu
 so the indicator sits on the rule. `aria-current="page"` is the state; the `active` class is its
 visual carrier and the spec asserts both name the same tab.
 
-`.bs-card` (in `styles.scss`) is the one panel surface (#215) — white, 8px radius, a gray-200
+`.bs-card` (in `styles.scss`) is the one panel surface (#215) — white, `--bs-radius-lg` 12px
+radius (003 #304 moved cards/dialogs/alerts to the M3 large-surface corner), a gray-200
 border, `--bs-elevation-1`, 16/24 padding — used by the calendar body and details, the booking
 form, the three contact blocks and the printable report. A feature adds the class and keeps only
 its layout; it never re-declares the surface. The print stylesheet drops the shadow and the

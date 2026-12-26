@@ -22,6 +22,19 @@ this document quietly becoming wrong:
 - `apps/ui/src/app/a11y.spec.ts` runs axe over the rendered kit, with and without a dialog open.
 - `apps/ui/src/app/no-hardcoded-copy.spec.ts` keeps user-facing text in the catalogue.
 
+`apps/ui/src/app/motion.spec.ts` is the fourth: every `transition`/`animation` reads a
+`--bs-motion-*` token so the `prefers-reduced-motion` block can reach it (003 #304).
+
+## Material 3-informed evolution
+
+Issue #304 asks for a *selective* M3-inspired evolution, evaluated against the product's own
+guardrails, not an adoption of Angular Material or a second design system. The decision and the
+keep/adapt/defer matrix are `specs/005-material-3-evolution/`. In short: M3's **state layers**
+(hover/press feedback without relabelling), **shape** (the 4/8/12 radius steps) and **motion**
+(purposeful, fully removable) are adapted; the **midnight banner** stays (brand identity), the
+**colour audit** is untouched (every measured pair already meets AA), and **dynamic colour**,
+FABs and card-with-media are out of scope.
+
 ## Colour
 
 Every colour is a CSS custom property, and a component reads the semantic name rather than a hex.
@@ -145,19 +158,27 @@ Spacing is a 4px scale: `--bs-space-1` 4px, `-2` 8px, `-3` 12px, `-4` 16px, `-6`
 `-12` 48px. A component's padding and gap come from this scale; a literal px value is a smell
 except where the design has a fixed dimension (the 3rem calendar hour row, the 80rem content cap).
 
-Radius: `--bs-radius-sm` 4px (controls, badges), `-md` 8px (cards, dialogs), `-lg` 16px (the hero
-panel), `-pill` 999px (status pills).
+Radius is an M3-informed scale (003 #304): `--bs-radius-sm` 4px (fields, small controls, badges),
+`-md` 8px (interactive buttons), `-lg` 12px (cards, dialogs, alerts), `-pill` 999px (status pills).
+The 4/8/12 steps map M3's extra-small/small/medium corners; the full 20px button pill is
+deliberately not adopted — it reads decorative on a dense operational toolbar.
 
 Elevation is three steps — `--bs-elevation-1` (card), `-2` (raised), `-3` (dialog). Nothing prints
 with a shadow: the print block strips it.
+
+Motion is the kit's state feedback and nothing decorative. `--bs-motion-duration-fast` (120ms) is
+the hover/border change, `--bs-motion-duration-standard` (200ms) the press, both eased with
+`--bs-motion-easing-standard`. Every `transition`/`animation` reads a `--bs-motion-*` token so the
+single `prefers-reduced-motion` block in `styles.scss` can zero them all — `motion.spec.ts` holds
+that promise. The mapping decision is `specs/005-material-3-evolution/`.
 
 ## Components
 
 | Component | Selector | Rules |
 | --------- | -------- | ----- |
-| Button | `book-space-button` | Five variants: `primary` (the page's main action), `secondary` (the alternative), `tertiary` (a low-emphasis action), `accent` (brand highlight, midnight text), `danger`. One primary per region. `iconOnly` needs `label`, because a glyph has no accessible name. `type` defaults to `button` so a button in a form does not submit by accident. |
+| Button | `book-space-button` | Five variants: `primary` (the page's main action), `secondary` (the alternative), `tertiary` (a low-emphasis action), `accent` (brand highlight, midnight text), `danger`. One primary per region. `iconOnly` needs `label`, because a glyph has no accessible name. `type` defaults to `button` so a button in a form does not submit by accident. 8px radius and the M3 press response (`translateY(1px)`) ease in through the motion tokens (003 #304). |
 | Field | `.bs-field` + `book-space-input` / `book-space-select` | A label is required; `hint` and `error` are optional. The error is tied to the control with `aria-invalid` and `aria-describedby`, and rendered in a `role="alert"` node. The boundary is `--bs-color-border-strong`. |
-| Card / panel | `.bs-card` | The one surface: white, `--bs-color-gray-200` border, 8px radius, elevation 1, 16/24 padding (16 on a phone). Do not nest a card in a card. |
+| Card / panel | `.bs-card` | The one surface: white, `--bs-color-gray-200` border, `--bs-radius-lg` 12px radius, elevation 1, 16/24 padding (16 on a phone). Do not nest a card in a card. |
 | Alert | `book-space-alert` | Tone decides the role: `warning` and `danger` are `role="alert"`, the rest `status`. The icon is decorative (`aria-hidden`). |
 | Badge | `book-space-badge` | A short status word, tone via `data-tone`. Not a button; never the only carrier of meaning — pair it with text. |
 | Modal | `book-space-modal` | Built on `<dialog>`: `showModal()` gives focus trapping, `Esc`, an inert background and a `::backdrop`. The title names the dialog (`aria-labelledby`). A confirmation that demands an answer is `role="alertdialog"`. Actions go in `.bs-modal__actions`. |

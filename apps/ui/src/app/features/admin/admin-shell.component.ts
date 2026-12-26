@@ -85,11 +85,18 @@ import { visibleAdminTabs } from '../../shell/navigation';
         display: inline-block;
         padding: var(--bs-space-2) var(--bs-space-3);
         border-bottom: 2px solid transparent;
+        border-radius: var(--bs-radius-sm) var(--bs-radius-sm) 0 0;
         color: var(--bs-color-text);
         font-weight: var(--bs-font-weight-medium);
         text-decoration: none;
+        /* The M3 secondary-tab state layer (003 #304): the hover tints the tab and the active
+           indicator stays an underline, so "which tab" never rests on the tint alone. */
+        transition:
+          background-color var(--bs-motion-duration-fast) var(--bs-motion-easing-standard),
+          border-color var(--bs-motion-duration-fast) var(--bs-motion-easing-standard);
       }
       .bs-admin__tabs a:hover {
+        background: var(--bs-color-surface-muted);
         border-bottom-color: var(--bs-color-gray-300);
       }
       .bs-admin__tabs a:focus-visible {

@@ -45,8 +45,16 @@ type TButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger'
         font: inherit;
         cursor: pointer;
         border: 1px solid transparent;
-        border-radius: var(--bs-radius-sm);
+        /* The md radius is the M3 small-component corner (003 #304): softer than the
+           4px field radius but not the full pill, which would read decorative on a dense
+           operational toolbar. */
+        border-radius: var(--bs-radius-md);
         padding: var(--bs-space-2) var(--bs-space-4);
+        transition:
+          background-color var(--bs-motion-duration-fast) var(--bs-motion-easing-standard),
+          border-color var(--bs-motion-duration-fast) var(--bs-motion-easing-standard),
+          box-shadow var(--bs-motion-duration-fast) var(--bs-motion-easing-standard),
+          transform var(--bs-motion-duration-fast) var(--bs-motion-easing-standard);
       }
       .bs-button--icon {
         padding: var(--bs-space-2);
@@ -87,6 +95,10 @@ type TButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger'
       }
       .bs-button:active:not(:disabled) {
         filter: brightness(0.92);
+        /* The M3 press response (003 #304): the control dips under the pointer. The reduced-
+           motion kill-switch in the global stylesheet zeroes the transition, so the transform
+           still lands while the movement is removed. */
+        transform: translateY(1px);
       }
       .bs-button:disabled {
         opacity: 0.6;

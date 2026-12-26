@@ -40,7 +40,7 @@ const TONE_ICONS: Record<AlertTone, IconName> = {
         gap: var(--bs-space-2);
         padding: var(--bs-space-3) var(--bs-space-4);
         border: 1px solid transparent;
-        border-radius: var(--bs-radius-md);
+        border-radius: var(--bs-radius-lg);
       }
       .bs-alert__icon {
         flex: none;
