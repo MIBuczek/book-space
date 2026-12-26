@@ -33,6 +33,7 @@ import {
   START_HOURS,
   STATUS_OPTIONS,
   buildSlot,
+  coercePeriod,
   periodOptions,
   replaceSlot,
   resolvePeriod,
@@ -98,8 +99,8 @@ const HOUR_OPTIONS = (hours: number[]): ISelectOption[] =>
         />
         <book-space-select
           [label]="'bookings.period' | translate"
-          [options]="periodSelectOptions"
-          [value]="period()"
+          [options]="periodSelectOptions()"
+          [value]="effectivePeriod()"
           (valueChange)="onPeriod($event)"
         />
         <book-space-input
@@ -427,14 +428,21 @@ export class BookingsTableComponent {
     value: String(size),
     label: String(size),
   }));
-  readonly periodSelectOptions: ISelectOption[] = periodOptions(new Date(), this.t).map((option) => ({
-    value: option.value,
-    label: option.label,
-  }));
+  readonly periodSelectOptions = computed<ISelectOption[]>(() =>
+    periodOptions(new Date(), this.t, 2022, this.canReadAllBookings()).map((option) => ({
+      value: option.value,
+      label: option.label,
+    }))
+  );
   readonly startHourOptions = HOUR_OPTIONS(START_HOURS);
   readonly endHourOptions = HOUR_OPTIONS(END_HOURS);
 
   readonly period = signal(FROM_THE_BEGINNING);
+
+  /** The period selection actually loaded: never `all=true` without the capability (#312). */
+  readonly effectivePeriod = computed(() =>
+    coercePeriod(this.period(), this.canReadAllBookings(), new Date())
+  );
   readonly search = signal('');
   readonly unapprovedOnly = signal(false);
   readonly showDetails = signal(false);
@@ -473,6 +481,8 @@ export class BookingsTableComponent {
   readonly canArchiveBookings = computed(() => this.session.capabilities()?.canArchiveBookings === true);
   readonly canFilterUnapproved = computed(() => this.session.capabilities()?.canFilterUnapproved === true);
   readonly canSeeConflicts = computed(() => this.session.capabilities()?.canSeeConflicts === true);
+  /** Administrator only: `GET /bookings` may carry `all=true` (#312). */
+  readonly canReadAllBookings = computed(() => this.session.capabilities()?.canReadAllBookings === true);
 
   readonly facilities = signal<IPublicBuilding[]>([]);
 
@@ -506,7 +516,11 @@ export class BookingsTableComponent {
   });
 
   readonly resolvedPeriod = computed(() =>
-    resolvePeriod(this.period(), periodOptions(new Date(), this.t), new Date())
+    resolvePeriod(
+      this.effectivePeriod(),
+      periodOptions(new Date(), this.t, 2022, this.canReadAllBookings()),
+      new Date()
+    )
   );
 
   /** The staff list read, re-run whenever a filter changes. */

@@ -1,4 +1,4 @@
-import {admin, nav, signIn} from '../support/app.po';
+import {admin, bookings, nav, signIn} from '../support/app.po';
 
 /**
  * US2 — a staff member signs in, lands on the admin panel, sees role-appropriate tabs and
@@ -23,6 +23,16 @@ describe('US2 — staff authentication and role-based navigation', () => {
     admin.tab('Rezerwacje').should('exist');
     admin.tab('Najemcy').should('not.exist');
     admin.tab('Podsumowanie').should('not.exist');
+  });
+
+  it('loads the bookings list as an employee without an all read', () => {
+    // The default period is the current academic year for a non-administrator, so the list
+    // request never carries `all=true` and the employee sees the seeded week's records.
+    cy.signIn('employee@example.com', 'password123');
+
+    admin.tab('Rezerwacje').click();
+    cy.contains('h1', 'Lista rezerwacji').should('exist');
+    bookings.row('Trening koszykówki').should('exist');
   });
 
   it('offers an office account the client, facility and summary tabs', () => {

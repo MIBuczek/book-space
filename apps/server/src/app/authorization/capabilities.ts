@@ -23,6 +23,8 @@ const capabilitiesFor = (role: TUserRole): IUserCapabilities => {
     canSeeFacilitiesTab: isAdmin || isOffice,
     // `summaryUserRestriction` — office or administrator.
     canSeeSummaryTab: isAdmin || isOffice,
+    // `GET /bookings` may widen to `all=true` only for an administrator (#312).
+    canReadAllBookings: isAdmin,
     // `adminCredentials` — approve/unapprove and archive are administrator-only.
     canApproveBookings: isAdmin,
     canArchiveBookings: isAdmin,

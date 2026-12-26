@@ -57,11 +57,19 @@ const PAGE_SIZES = [20, 50, 100];
  * option is the year currently running and the list is continuous back to the first season the
  * platform covers.
  */
-const periodOptions = (now: Date, t: TranslateFn, firstYear = 2022): IPeriodOption[] => {
+const periodOptions = (
+  now: Date,
+  t: TranslateFn,
+  firstYear = 2022,
+  canReadAll = true
+): IPeriodOption[] => {
   const currentStart = academicYearStartYear(now);
-  const options: IPeriodOption[] = [
-    {value: FROM_THE_BEGINNING, label: t('bookings.fromBeginning'), startYear: null},
-  ];
+  const options: IPeriodOption[] = [];
+  // "Od początku" reads with `all=true`, which the API refuses for a non-administrator,
+  // so a caller without `canReadAllBookings` never gets the option (#312).
+  if (canReadAll) {
+    options.push({value: FROM_THE_BEGINNING, label: t('bookings.fromBeginning'), startYear: null});
+  }
 
   for (let year = currentStart; year >= firstYear; year -= 1) {
     options.push({value: String(year), label: `${year}/${year + 1}`, startYear: year});
@@ -95,6 +103,16 @@ const resolvePeriod = (value: string, options: IPeriodOption[], now: Date): IRes
   const to = new Date(startOfFacilityDay(new Date(Date.UTC(option.startYear + 1, 8, 1, 12))).getTime() - 1);
   return {from, to, all: false};
 };
+
+/**
+ * The period a caller with no "from the beginning" option loads.
+ *
+ * "From the beginning" is `all=true`, which `GET /bookings` refuses for a non-administrator,
+ * so the table defaults those callers to the current academic year — the same bounded default
+ * the API applies to staff (#312).
+ */
+const coercePeriod = (value: string, canReadAll: boolean, now: Date): string =>
+  canReadAll || value !== FROM_THE_BEGINNING ? value : String(academicYearStartYear(now));
 
 /** The columns the table renders, in the legacy order (`RECORDS_BOOKINGS_HEADERS`). */
 const BOOKING_COLUMNS = [
@@ -300,6 +318,7 @@ export {
   START_HOURS,
   END_HOURS,
   periodOptions,
+  coercePeriod,
   resolvePeriod,
   acceptedLabel,
   hasConflict,
