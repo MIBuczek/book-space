@@ -100,7 +100,7 @@
     "cypress": "^16.5.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-cypress": "^4.1.0",
+    "eslint-plugin-cypress": "^7.3.0",
     "jest": "^30.0.0",
     "jest-axe": "^11",
     "jest-environment-jsdom": "^30.0.0",
