@@ -96,8 +96,8 @@
     "@typescript-eslint/types": "^8.76.0",
     "@typescript-eslint/utils": "^8.76.0",
     "angular-eslint": "^22.8.0",
-    "axios": "^1.22.0",
-    "cypress": "^16.5.1",
+    "axios": "^1.23.0",
+    "cypress": "^16.7.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-cypress": "^4.1.0",
@@ -116,7 +116,7 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",
-    "webpack": "^5.114.2"
+    "webpack": "^5.114.3"
   },
   "resolutions": {
     "jws": "^3.2.3",
