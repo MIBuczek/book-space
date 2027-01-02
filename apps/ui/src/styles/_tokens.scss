@@ -106,14 +106,26 @@
   /* Layout */
   --bs-banner-height: 3.5rem;
 
-  /* Radius */
+  /* Radius (003 #304): an M3-aligned scale. `sm` outlines small controls and fields, `md`
+     shapes interactive buttons, `lg` rounds the large surfaces (cards, dialogs, alerts),
+     `pill` is a status pill. The 4/8/12 steps map M3's "extra small/small/medium"; the full
+     20px button pill M3 defaults to reads decorative on a dense operational product, so it is
+     deliberately not adopted. */
   --bs-radius-sm: 4px;
   --bs-radius-md: 8px;
-  --bs-radius-lg: 16px;
+  --bs-radius-lg: 12px;
   --bs-radius-pill: 999px;
 
   /* Elevation */
   --bs-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.08);
   --bs-elevation-2: 0 2px 4px rgba(0, 0, 0, 0.12);
   --bs-elevation-3: 0 4px 8px rgba(0, 0, 0, 0.16);
+
+  /* Motion (003 #304): M3's duration/easing tokens, used only by the shared controls' state
+     feedback. A single emphasis easing and two durations — fast for a hover/border change,
+     standard for a press. The global `prefers-reduced-motion` kill-switch in `styles.scss`
+     zeroes every transition and animation. */
+  --bs-motion-duration-fast: 120ms;
+  --bs-motion-duration-standard: 200ms;
+  --bs-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
 }

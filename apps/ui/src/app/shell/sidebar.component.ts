@@ -95,6 +95,12 @@ import { visibleAdminTabs } from './navigation';
         border-radius: var(--bs-radius-sm);
         color: var(--bs-color-text);
         text-decoration: none;
+        /* The M3 state layer (003 #304): a hover tints the row without relabelling it, so a
+           mouse user sees where a link begins and ends before the page moves. */
+        transition: background-color var(--bs-motion-duration-fast) var(--bs-motion-easing-standard);
+      }
+      .bs-sidebar__list a:hover {
+        background: var(--bs-color-surface-muted);
       }
       .bs-sidebar__list a.active {
         background: var(--bs-color-midnight);

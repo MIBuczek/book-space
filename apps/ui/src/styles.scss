@@ -215,11 +215,12 @@ textarea {
 
 /* Card / panel (#215): one surface for the calendar, the booking form, the contact blocks and
    the printable report. The padding is the 16/24 pair the design calls for — 16 vertically so a
-   stack of cards stays compact, 24 horizontally so text does not touch the border. */
+   stack of cards stays compact, 24 horizontally so text does not touch the border. The radius is
+   `lg`, the M3 medium corner on a large surface (003 #304). */
 .bs-card {
   background: var(--bs-color-surface);
   border: 1px solid var(--bs-color-gray-200);
-  border-radius: var(--bs-radius-md);
+  border-radius: var(--bs-radius-lg);
   box-shadow: var(--bs-elevation-1);
   padding: var(--bs-space-4) var(--bs-space-6);
 }
@@ -246,6 +247,10 @@ textarea {
   background: var(--bs-color-surface);
   border: 1px solid var(--bs-color-border-strong);
   border-radius: var(--bs-radius-sm);
+  /* M3-inspired field states (003 #304): the caret echoes the focus colour so the insertion
+     point reads as part of the focus signal, and the border change eases in. */
+  caret-color: var(--bs-color-primary);
+  transition: border-color var(--bs-motion-duration-fast) var(--bs-motion-easing-standard);
 }
 
 .bs-field textarea {
@@ -307,6 +312,25 @@ textarea {
  * report HTML into it, which could not work offline and depended on the deployed site. Printing
  * the page the report is already rendered in removes both problems.
  */
+/*
+ * Reduced motion (003 #304).
+ *
+ * The state-feedback transitions and press transforms the shared kit adds are optional
+ * decoration — a hover that snaps is as informative as one that eases — so a user who asks the
+ * OS to minimise motion gets the states without the tween. The kill-switch covers the kit's own
+ * transitions (they all read the `--bs-motion-*` tokens, so this is the single override that
+ * disables them) without touching a rule that conveys state.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden;
